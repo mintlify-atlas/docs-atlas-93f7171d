@@ -1,0 +1,384 @@
+---
+title: "Frontend Configuration"
+description: "Configure routes, functions, backend connection, and runtime behavior"
+---
+
+## Configuration Overview
+
+The NAVAI frontend SDK supports flexible configuration through:
+
+- **Hook Options**: Direct parameters to `useWebVoiceAgent`
+- **Environment Variables**: Runtime configuration via env vars
+- **Module Loaders**: Dynamic imports for routes and functions
+- **Backend Client**: API connection settings
+
+## Backend Client Setup
+
+### createNavaiBackendClient
+
+The backend client handles communication with your NAVAI API server.
+
+```typescript
+import { createNavaiBackendClient } from '@navai/voice-frontend';
+
+const client = createNavaiBackendClient({
+  apiBaseUrl: 'https://api.example.com',
+  env: {
+    NAVAI_API_URL: 'https://api.example.com'
+  }
+});
+
+// Client methods
+await client.createClientSecret({ model: 'gpt-4o-realtime-preview' });
+await client.listFunctions();
+await client.executeFunction({ functionName: 'getUserData', payload: { userId: 123 } });
+```
+
+### Type Signature
+
+```typescript
+type CreateNavaiBackendClientOptions = {
+  apiBaseUrl?: string;
+  env?: Record<string, string | undefined>;
+  fetchImpl?: typeof fetch;
+  clientSecretPath?: string;
+  functionsListPath?: string;
+  functionsExecutePath?: string;
+};
+
+type NavaiBackendClient = {
+  createClientSecret: (input?: CreateClientSecretInput) => Promise<CreateClientSecretOutput>;
+  listFunctions: () => Promise<BackendFunctionsResult>;
+  executeFunction: ExecuteNavaiBackendFunction;
+};
+```
+
+### Client Options
+
+<ParamField path="apiBaseUrl" type="string" default="http://localhost:3000">
+  Base URL for the NAVAI backend API. Overrides `NAVAI_API_URL` from env.
+  
+  ```typescript
+  apiBaseUrl: 'https://api.production.com'
+  ```
+</ParamField>
+
+<ParamField path="env" type="Record<string, string | undefined>">
+  Environment variables. The client reads `NAVAI_API_URL` if provided.
+</ParamField>
+
+<ParamField path="fetchImpl" type="typeof fetch">
+  Custom fetch implementation. Useful for testing or adding interceptors.
+  
+  ```typescript
+  fetchImpl: customFetch
+  ```
+</ParamField>
+
+<ParamField path="clientSecretPath" type="string" default="/navai/realtime/client-secret">
+  API endpoint path for requesting client secrets.
+</ParamField>
+
+<ParamField path="functionsListPath" type="string" default="/navai/functions">
+  API endpoint path for listing backend functions.
+</ParamField>
+
+<ParamField path="functionsExecutePath" type="string" default="/navai/functions/execute">
+  API endpoint path for executing backend functions.
+</ParamField>
+
+## Environment Variables
+
+The SDK recognizes the following environment variables:
+
+### NAVAI_API_URL
+
+Base URL for the NAVAI backend API.
+
+```bash
+NAVAI_API_URL=https://api.example.com
+```
+
+Pass to the hook via the `env` option:
+
+```typescript
+const { start } = useWebVoiceAgent({
+  navigate,
+  defaultRoutes: ROUTES,
+  moduleLoaders,
+  env: {
+    NAVAI_API_URL: process.env.REACT_APP_NAVAI_API_URL
+  }
+});
+```
+
+### NAVAI_ROUTES_FILE
+
+Path to custom routes module.
+
+```bash
+NAVAI_ROUTES_FILE=src/config/voice-routes.ts
+```
+
+The SDK will attempt to load routes from this file if it exists in `moduleLoaders`. Falls back to `defaultRoutes` if not found.
+
+```typescript
+const { start } = useWebVoiceAgent({
+  navigate,
+  defaultRoutes: FALLBACK_ROUTES,
+  moduleLoaders: {
+    'src/config/voice-routes.ts': () => import('./config/voice-routes')
+  },
+  env: {
+    NAVAI_ROUTES_FILE: 'src/config/voice-routes.ts'
+  }
+});
+```
+
+### NAVAI_FUNCTIONS_FOLDERS
+
+Comma-separated paths or globs for discovering function modules.
+
+```bash
+NAVAI_FUNCTIONS_FOLDERS=src/ai/functions,src/custom/functions
+```
+
+Supports multiple patterns:
+
+```bash
+# Multiple folders
+NAVAI_FUNCTIONS_FOLDERS=src/ai/functions,src/custom/functions
+
+# Recursive
+NAVAI_FUNCTIONS_FOLDERS=src/ai/functions/...
+
+# Glob patterns
+NAVAI_FUNCTIONS_FOLDERS=src/*/functions
+```
+
+### NAVAI_REALTIME_MODEL
+
+Override the OpenAI Realtime model.
+
+```bash
+NAVAI_REALTIME_MODEL=gpt-4o-realtime-preview-2024-12-17
+```
+
+Usage:
+
+```typescript
+const { start } = useWebVoiceAgent({
+  navigate,
+  defaultRoutes: ROUTES,
+  moduleLoaders,
+  env: {
+    NAVAI_REALTIME_MODEL: process.env.REACT_APP_REALTIME_MODEL
+  }
+});
+```
+
+## Runtime Configuration Resolution
+
+The SDK resolves configuration in the following order (highest priority first):
+
+### Routes Resolution
+
+1. **routesFile** hook option
+2. **NAVAI_ROUTES_FILE** env var
+3. **defaultRoutesFile** hook option (default: `src/ai/routes.ts`)
+4. **defaultRoutes** hook option (fallback)
+
+### Functions Resolution
+
+1. **functionsFolders** hook option
+2. **NAVAI_FUNCTIONS_FOLDERS** env var
+3. **defaultFunctionsFolder** hook option (default: `src/ai/functions-modules`)
+
+### Model Resolution
+
+1. **modelOverride** hook option
+2. **NAVAI_REALTIME_MODEL** env var
+3. Backend default (if not specified)
+
+### API URL Resolution
+
+1. **apiBaseUrl** hook option
+2. **NAVAI_API_URL** env var
+3. Default: `http://localhost:3000`
+
+## Module Loaders
+
+Module loaders map file paths to dynamic import functions. They're used to load routes and functions at runtime.
+
+### Basic Example
+
+```typescript
+const moduleLoaders = {
+  'src/ai/routes.ts': () => import('./ai/routes'),
+  'src/ai/functions/greet.ts': () => import('./ai/functions/greet'),
+  'src/ai/functions/search.ts': () => import('./ai/functions/search')
+};
+
+const { start } = useWebVoiceAgent({
+  navigate,
+  defaultRoutes: [],
+  moduleLoaders
+});
+```
+
+### Auto-Generated Loaders
+
+For Vite/Webpack projects, use glob imports:
+
+```typescript
+// Vite
+const modules = import.meta.glob('./ai/**/*.ts');
+
+const moduleLoaders = Object.fromEntries(
+  Object.entries(modules).map(([path, loader]) => [
+    path.replace('./', 'src/'),
+    loader
+  ])
+);
+```
+
+```typescript
+// Webpack
+const context = require.context('./ai', true, /\.ts$/);
+
+const moduleLoaders = {};
+for (const key of context.keys()) {
+  const path = `src/ai${key.slice(1)}`;
+  moduleLoaders[path] = () => context(key);
+}
+```
+
+### CLI Generator
+
+The package includes a CLI tool to generate loaders:
+
+```bash
+npx navai-generate-web-loaders
+```
+
+This creates `src/ai/navai-web-loaders.ts` with all discoverable modules.
+
+## Example: Complete Configuration
+
+```typescript
+import { useWebVoiceAgent } from '@navai/voice-frontend';
+import { useNavigate } from 'react-router-dom';
+
+// Import generated loaders
+import { MODULE_LOADERS } from './ai/navai-web-loaders';
+
+// Fallback routes if dynamic loading fails
+const FALLBACK_ROUTES = [
+  { name: 'home', path: '/', description: 'Home page' },
+  { name: 'settings', path: '/settings', description: 'Settings' }
+];
+
+function App() {
+  const navigate = useNavigate();
+  
+  const voiceAgent = useWebVoiceAgent({
+    // Required
+    navigate,
+    defaultRoutes: FALLBACK_ROUTES,
+    moduleLoaders: MODULE_LOADERS,
+    
+    // Optional: Backend
+    apiBaseUrl: process.env.REACT_APP_NAVAI_API_URL,
+    
+    // Optional: Routes
+    routesFile: 'src/config/custom-routes.ts',
+    defaultRoutesFile: 'src/ai/routes.ts',
+    
+    // Optional: Functions
+    functionsFolders: 'src/ai/functions,src/custom/functions',
+    defaultFunctionsFolder: 'src/ai/functions-modules',
+    
+    // Optional: Model
+    modelOverride: process.env.REACT_APP_REALTIME_MODEL,
+    
+    // Optional: Environment
+    env: {
+      NAVAI_API_URL: process.env.REACT_APP_NAVAI_API_URL,
+      NAVAI_ROUTES_FILE: process.env.REACT_APP_ROUTES_FILE,
+      NAVAI_FUNCTIONS_FOLDERS: process.env.REACT_APP_FUNCTIONS_FOLDERS,
+      NAVAI_REALTIME_MODEL: process.env.REACT_APP_REALTIME_MODEL
+    }
+  });
+  
+  return (
+    <div>
+      <button onClick={voiceAgent.start}>Start Voice</button>
+      <button onClick={voiceAgent.stop}>Stop Voice</button>
+      {voiceAgent.status === 'connected' && <p>🎤 Listening</p>}
+    </div>
+  );
+}
+```
+
+## Configuration Best Practices
+
+<Steps>
+  <Step title="Use Environment Variables for URLs">
+    Store API URLs and model names in environment variables, not hardcoded.
+    
+    ```bash
+    REACT_APP_NAVAI_API_URL=https://api.production.com
+    REACT_APP_REALTIME_MODEL=gpt-4o-realtime-preview
+    ```
+  </Step>
+  
+  <Step title="Provide Fallback Routes">
+    Always specify `defaultRoutes` as a fallback if dynamic route loading fails.
+    
+    ```typescript
+    defaultRoutes: [
+      { name: 'home', path: '/', description: 'Home' }
+    ]
+    ```
+  </Step>
+  
+  <Step title="Generate Module Loaders at Build Time">
+    Use the CLI tool or build-time glob imports to generate loaders automatically.
+    
+    ```bash
+    npx navai-generate-web-loaders
+    ```
+  </Step>
+  
+  <Step title="Handle Connection Errors">
+    Monitor the `status` and `error` fields to provide user feedback.
+    
+    ```typescript
+    if (status === 'error') {
+      console.error('Voice agent failed:', error);
+    }
+    ```
+  </Step>
+</Steps>
+
+## Debugging Configuration
+
+The SDK emits warnings to the console for configuration issues:
+
+```javascript
+// Route file not found
+[navai] Route module "src/custom-routes.ts" was not found. Falling back to "src/ai/routes.ts".
+
+// Function folder mismatch
+[navai] NAVAI_FUNCTIONS_FOLDERS did not match any module: "src/missing". Falling back to "src/ai/functions-modules".
+
+// Backend function name conflict
+[navai] Ignored backend function "getUserData": name conflicts with a frontend function.
+
+// Invalid function name
+[navai] Function "my function" is available only via execute_app_function because its name is not a valid tool id.
+```
+
+<Note>
+Enable verbose console logging during development to catch configuration issues early.
+</Note>

@@ -1,0 +1,345 @@
+---
+title: Express setup
+description: Complete guide to integrating @navai/voice-backend with Express servers
+---
+
+This guide walks through setting up a complete Express server with NAVAI backend routes, including CORS configuration and environment variables.
+
+## Installation
+
+<Steps>
+  <Step title="Install dependencies">
+    ```bash
+    npm install @navai/voice-backend express cors dotenv
+    ```
+  </Step>
+
+  <Step title="Create environment file">
+    Create a `.env` file with your configuration:
+
+    ```env
+    OPENAI_API_KEY=sk-...
+    OPENAI_REALTIME_MODEL=gpt-realtime
+    OPENAI_REALTIME_VOICE=marin
+    OPENAI_REALTIME_INSTRUCTIONS=You are a helpful assistant.
+    OPENAI_REALTIME_LANGUAGE=Spanish
+    OPENAI_REALTIME_VOICE_ACCENT=neutral Latin American Spanish
+    OPENAI_REALTIME_VOICE_TONE=friendly and professional
+    OPENAI_REALTIME_CLIENT_SECRET_TTL=600
+    NAVAI_FUNCTIONS_FOLDERS=src/ai/...
+    NAVAI_CORS_ORIGIN=http://localhost:5173
+    NAVAI_ALLOW_FRONTEND_API_KEY=false
+    PORT=3000
+    ```
+  </Step>
+
+  <Step title="Create server file">
+    Create `server.ts` with the Express setup:
+
+    ```typescript
+    import "dotenv/config";
+    import express from "express";
+    import cors from "cors";
+    import { registerNavaiExpressRoutes } from "@navai/voice-backend";
+
+    const app = express();
+    app.use(express.json());
+
+    // Configure CORS
+    const corsOrigin = process.env.NAVAI_CORS_ORIGIN?.split(",").map((s) => s.trim()) ?? "*";
+    app.use(cors({ origin: corsOrigin }));
+
+    // Health check endpoint
+    app.get("/health", (_req, res) => {
+      res.json({ ok: true });
+    });
+
+    // Register NAVAI routes
+    registerNavaiExpressRoutes(app);
+
+    const port = Number(process.env.PORT ?? "3000");
+    app.listen(port, () => {
+      console.log(`API on http://localhost:${port}`);
+    });
+    ```
+  </Step>
+</Steps>
+
+## Environment variables
+
+The `registerNavaiExpressRoutes` function automatically reads configuration from environment variables using `getNavaiVoiceBackendOptionsFromEnv()`.
+
+### OpenAI configuration
+
+<ParamField path="OPENAI_API_KEY" type="string" required>
+  Your OpenAI API key. Keep this secret and never expose it to the frontend.
+</ParamField>
+
+<ParamField path="OPENAI_REALTIME_MODEL" type="string" default="gpt-realtime">
+  The OpenAI Realtime model to use for voice sessions.
+</ParamField>
+
+<ParamField path="OPENAI_REALTIME_VOICE" type="string" default="marin">
+  Default voice for the AI agent. Options include `marin`, `alloy`, `echo`, `fable`, `onyx`, `nova`, `shimmer`.
+</ParamField>
+
+<ParamField path="OPENAI_REALTIME_INSTRUCTIONS" type="string" default="You are a helpful assistant.">
+  Base instructions for the AI session. These define the agent's behavior and personality.
+</ParamField>
+
+### Language and voice customization
+
+<ParamField path="OPENAI_REALTIME_LANGUAGE" type="string">
+  Response language (e.g., "Spanish", "French"). This is automatically injected into instructions as: "Always reply in {language}."
+</ParamField>
+
+<ParamField path="OPENAI_REALTIME_VOICE_ACCENT" type="string">
+  Desired voice accent (e.g., "neutral Latin American Spanish"). Injected as: "Use a {accent} accent while speaking."
+</ParamField>
+
+<ParamField path="OPENAI_REALTIME_VOICE_TONE" type="string">
+  Desired voice tone (e.g., "friendly and professional"). Injected as: "Use a {tone} tone while speaking."
+</ParamField>
+
+### Security configuration
+
+<ParamField path="OPENAI_REALTIME_CLIENT_SECRET_TTL" type="number" default="600">
+  Client secret lifetime in seconds. Must be between `10` and `7200` (2 hours).
+</ParamField>
+
+<ParamField path="NAVAI_ALLOW_FRONTEND_API_KEY" type="boolean" default="false">
+  Allow clients to pass their own API key in requests. Set to `true` only for development or when you want users to provide their own keys.
+
+  **Security note:** When `OPENAI_API_KEY` is set on the backend, this defaults to `false`. When the backend key is missing, it defaults to `true` as a fallback.
+</ParamField>
+
+### Functions configuration
+
+<ParamField path="NAVAI_FUNCTIONS_FOLDERS" type="string" default="src/ai/functions-modules">
+  Comma-separated paths to scan for backend functions. Supports:
+  - Folder: `src/ai/functions-modules`
+  - Recursive: `src/ai/functions-modules/...`
+  - Wildcard: `src/features/*/voice-functions`
+  - File: `src/ai/functions-modules/secret.ts`
+</ParamField>
+
+<ParamField path="NAVAI_FUNCTIONS_BASE_DIR" type="string" default="process.cwd()">
+  Base directory for resolving function paths. Defaults to current working directory.
+</ParamField>
+
+### CORS configuration
+
+<ParamField path="NAVAI_CORS_ORIGIN" type="string" default="*">
+  Comma-separated list of allowed origins for CORS. Example: `http://localhost:5173,https://app.example.com`
+</ParamField>
+
+## Custom configuration
+
+You can override environment variables by passing options directly to `registerNavaiExpressRoutes`:
+
+<CodeGroup>
+```typescript Custom backend options
+import { registerNavaiExpressRoutes } from "@navai/voice-backend";
+
+registerNavaiExpressRoutes(app, {
+  backendOptions: {
+    openaiApiKey: process.env.OPENAI_API_KEY,
+    defaultModel: "gpt-realtime",
+    defaultVoice: "marin",
+    defaultInstructions: "You are a voice navigation assistant.",
+    clientSecretTtlSeconds: 300,
+    allowApiKeyFromRequest: false
+  }
+});
+```
+
+```typescript Custom route paths
+import { registerNavaiExpressRoutes } from "@navai/voice-backend";
+
+registerNavaiExpressRoutes(app, {
+  clientSecretPath: "/api/voice/secret",
+  functionsListPath: "/api/voice/tools",
+  functionsExecutePath: "/api/voice/execute"
+});
+```
+
+```typescript Disable functions routes
+import { registerNavaiExpressRoutes } from "@navai/voice-backend";
+
+// Only register client secret route
+registerNavaiExpressRoutes(app, {
+  includeFunctionsRoutes: false
+});
+```
+
+```typescript Custom functions directory
+import { registerNavaiExpressRoutes } from "@navai/voice-backend";
+
+registerNavaiExpressRoutes(app, {
+  functionsBaseDir: "/app/backend",
+  functionsFolders: "tools/voice,...",
+  includeExtensions: ["ts", "js"],
+  exclude: ["**/test/**", "**/*.test.ts"]
+});
+```
+</CodeGroup>
+
+## CORS setup
+
+For production environments, configure CORS to only allow your frontend domains:
+
+```typescript
+import cors from "cors";
+
+const allowedOrigins = [
+  "https://app.example.com",
+  "https://mobile.example.com"
+];
+
+app.use(cors({
+  origin: allowedOrigins,
+  credentials: true
+}));
+```
+
+For development, you can allow all origins:
+
+```typescript
+app.use(cors({ origin: "*" }));
+```
+
+<Warning>
+  Never use `origin: "*"` in production. Always whitelist specific domains to prevent unauthorized access.
+</Warning>
+
+## API key policy
+
+The backend enforces a strict API key policy:
+
+1. **Backend key always wins**: If `openaiApiKey` is configured on the server, it is always used regardless of what the client sends
+2. **Request key as fallback**: If backend key is missing, the client can provide `apiKey` in the request body (only when `allowApiKeyFromRequest` is `true`)
+3. **Security first**: When backend key exists, request keys are rejected unless explicitly allowed with `NAVAI_ALLOW_FRONTEND_API_KEY=true`
+
+This is implemented in the `resolveApiKey` function (index.ts:85-103):
+
+```typescript
+function resolveApiKey(opts: NavaiVoiceBackendOptions, req?: CreateClientSecretRequest): string {
+  // Server key always wins when configured; request key is only a fallback.
+  const backendApiKey = opts.openaiApiKey?.trim();
+  if (backendApiKey) {
+    return backendApiKey;
+  }
+
+  const requestApiKey = req?.apiKey?.trim();
+  if (requestApiKey) {
+    if (!opts.allowApiKeyFromRequest) {
+      throw new Error(
+        "Passing apiKey from request is disabled. Set allowApiKeyFromRequest=true to enable it."
+      );
+    }
+    return requestApiKey;
+  }
+
+  throw new Error("Missing API key. Configure openaiApiKey or send apiKey in request.");
+}
+```
+
+## Registered routes
+
+When you call `registerNavaiExpressRoutes(app)`, these endpoints are registered:
+
+### POST /navai/realtime/client-secret
+
+Generates ephemeral client secrets for OpenAI Realtime API.
+
+**Request body:**
+```json
+{
+  "model": "gpt-realtime",
+  "voice": "marin",
+  "instructions": "You are a helpful assistant.",
+  "language": "Spanish",
+  "voiceAccent": "neutral Latin American Spanish",
+  "voiceTone": "friendly and professional",
+  "apiKey": "sk-..."
+}
+```
+
+**Response:**
+```json
+{
+  "value": "ek_...",
+  "expires_at": 1730000000
+}
+```
+
+### GET /navai/functions
+
+Lists all available backend functions discovered by the runtime.
+
+**Response:**
+```json
+{
+  "items": [
+    {
+      "name": "get_weather",
+      "description": "Call exported function getWeather.",
+      "source": "src/ai/functions-modules/weather.ts#getWeather"
+    }
+  ],
+  "warnings": []
+}
+```
+
+### POST /navai/functions/execute
+
+Executes a backend function by name.
+
+**Request body:**
+```json
+{
+  "function_name": "get_weather",
+  "payload": {
+    "args": ["San Francisco"]
+  }
+}
+```
+
+**Success response:**
+```json
+{
+  "ok": true,
+  "function_name": "get_weather",
+  "source": "src/ai/functions-modules/weather.ts#getWeather",
+  "result": { "temperature": 72, "conditions": "sunny" }
+}
+```
+
+**Error response:**
+```json
+{
+  "error": "Unknown or disallowed function.",
+  "available_functions": ["get_weather", "send_email"]
+}
+```
+
+## Production recommendations
+
+<Warning>
+  Follow these security best practices for production deployments:
+</Warning>
+
+- Keep `OPENAI_API_KEY` only on the server, never expose it to frontend
+- Set `NAVAI_ALLOW_FRONTEND_API_KEY=false` in production
+- Whitelist specific CORS origins, never use `*`
+- Monitor and surface `warnings` from runtime and function registry
+- Restart backend when function files change to reload the registry
+- Use HTTPS in production with valid SSL certificates
+- Implement rate limiting on client secret endpoint
+- Add authentication/authorization before NAVAI routes if needed
+
+## Next steps
+
+<Card title="Client secrets" icon="key" href="/backend/client-secrets">
+  Learn how the client secret generation works and how to configure TTL
+</Card>

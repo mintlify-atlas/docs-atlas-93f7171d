@@ -1,0 +1,400 @@
+---
+title: createNavaiMobileBackendClient
+description: Create a backend client for managing realtime secrets and executing backend functions
+---
+
+## Overview
+
+The `createNavaiMobileBackendClient` function creates a client for communicating with your NAVAI backend. It handles creating realtime client secrets, listing backend functions, and executing backend function calls.
+
+## Usage
+
+```typescript
+import { createNavaiMobileBackendClient } from '@navai/voice-mobile';
+
+const backendClient = createNavaiMobileBackendClient({
+  apiBaseUrl: 'https://api.myapp.com',
+  env: { NAVAI_API_URL: 'https://api.myapp.com' }
+});
+
+// Create client secret for WebRTC
+const { value: clientSecret } = await backendClient.createClientSecret({
+  model: 'gpt-4o-realtime-preview',
+  voice: 'alloy',
+  instructions: 'You are a helpful assistant.'
+});
+
+// List available backend functions
+const { functions, warnings } = await backendClient.listFunctions();
+
+// Execute a backend function
+const result = await backendClient.executeFunction({
+  functionName: 'get_weather',
+  payload: { location: 'San Francisco' }
+});
+```
+
+## Options
+
+<ParamField path="apiBaseUrl" type="string">
+  Base URL for the NAVAI backend API. Defaults to `http://localhost:3000` if not provided.
+  
+  Can also be set via `env.NAVAI_API_URL`.
+  
+  ```typescript
+  apiBaseUrl: 'https://api.myapp.com'
+  ```
+</ParamField>
+
+<ParamField path="env" type="NavaiMobileEnv">
+  Environment variables object. Used to read `NAVAI_API_URL` if `apiBaseUrl` is not provided.
+  
+  ```typescript
+  env: { NAVAI_API_URL: 'https://api.myapp.com' }
+  ```
+</ParamField>
+
+<ParamField path="fetchImpl" type="typeof fetch">
+  Custom fetch implementation. Defaults to global `fetch`.
+  
+  ```typescript
+  fetchImpl: customFetch
+  ```
+</ParamField>
+
+<ParamField path="clientSecretPath" type="string">
+  API path for creating client secrets. Defaults to `/navai/realtime/client-secret`.
+  
+  ```typescript
+  clientSecretPath: '/api/v1/realtime/secret'
+  ```
+</ParamField>
+
+<ParamField path="functionsListPath" type="string">
+  API path for listing functions. Defaults to `/navai/functions`.
+  
+  ```typescript
+  functionsListPath: '/api/v1/functions'
+  ```
+</ParamField>
+
+<ParamField path="functionsExecutePath" type="string">
+  API path for executing functions. Defaults to `/navai/functions/execute`.
+  
+  ```typescript
+  functionsExecutePath: '/api/v1/functions/execute'
+  ```
+</ParamField>
+
+## Return Value
+
+Returns `NavaiMobileBackendClient` object:
+
+<ResponseField name="createClientSecret" type="(input?: CreateRealtimeClientSecretInput) => Promise<CreateRealtimeClientSecretResult>">
+  Create a realtime client secret for WebRTC connection.
+  
+  <Expandable title="Input Parameters">
+    <ParamField path="model" type="string">
+      Model to use (e.g., `gpt-4o-realtime-preview`).
+    </ParamField>
+    
+    <ParamField path="voice" type="string">
+      Voice to use (e.g., `alloy`, `echo`, `shimmer`).
+    </ParamField>
+    
+    <ParamField path="instructions" type="string">
+      System instructions for the agent.
+    </ParamField>
+    
+    <ParamField path="language" type="string">
+      Language code (e.g., `en`, `es`).
+    </ParamField>
+    
+    <ParamField path="voiceAccent" type="string">
+      Voice accent preference.
+    </ParamField>
+    
+    <ParamField path="voiceTone" type="string">
+      Voice tone preference.
+    </ParamField>
+    
+    <ParamField path="apiKey" type="string">
+      API key override.
+    </ParamField>
+  </Expandable>
+  
+  <Expandable title="Return Value">
+    <ResponseField name="value" type="string">
+      The client secret string to use for WebRTC connection.
+    </ResponseField>
+    
+    <ResponseField name="expires_at" type="number | undefined">
+      Unix timestamp when the secret expires.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="listFunctions" type="() => Promise<BackendFunctionsResult>">
+  List available backend functions.
+  
+  <Expandable title="Return Value">
+    <ResponseField name="functions" type="NavaiBackendFunctionDefinition[]">
+      Array of backend function definitions.
+      
+      Each function has:
+      - `name`: Function name
+      - `description`: Function description
+      - `source`: Source identifier
+    </ResponseField>
+    
+    <ResponseField name="warnings" type="string[]">
+      Array of warning messages from the backend.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="executeFunction" type="(input: ExecuteNavaiBackendFunctionInput) => Promise<unknown>">
+  Execute a backend function.
+  
+  <Expandable title="Input Parameters">
+    <ParamField path="functionName" type="string" required>
+      Name of the function to execute.
+    </ParamField>
+    
+    <ParamField path="payload" type="Record<string, unknown> | null" required>
+      Function arguments object or `null`.
+    </ParamField>
+  </Expandable>
+  
+  Returns the function result. Throws error if execution fails.
+</ResponseField>
+
+## Examples
+
+### Basic Setup
+
+```typescript
+import { createNavaiMobileBackendClient } from '@navai/voice-mobile';
+
+const backendClient = createNavaiMobileBackendClient({
+  apiBaseUrl: process.env.NAVAI_API_URL || 'http://localhost:3000'
+});
+```
+
+### Create Client Secret
+
+```typescript
+const secretResult = await backendClient.createClientSecret({
+  model: 'gpt-4o-realtime-preview',
+  voice: 'alloy',
+  instructions: 'You are a helpful fitness coach.'
+});
+
+console.log('Client Secret:', secretResult.value);
+if (secretResult.expires_at) {
+  console.log('Expires at:', new Date(secretResult.expires_at * 1000));
+}
+```
+
+### List Backend Functions
+
+```typescript
+const { functions, warnings } = await backendClient.listFunctions();
+
+if (warnings.length > 0) {
+  console.warn('Warnings:', warnings);
+}
+
+console.log('Available functions:');
+for (const fn of functions) {
+  console.log(`- ${fn.name}: ${fn.description}`);
+}
+```
+
+### Execute Backend Function
+
+```typescript
+try {
+  const result = await backendClient.executeFunction({
+    functionName: 'get_weather',
+    payload: {
+      location: 'San Francisco, CA',
+      units: 'fahrenheit'
+    }
+  });
+  
+  console.log('Weather result:', result);
+} catch (error) {
+  console.error('Function execution failed:', error.message);
+}
+```
+
+### Custom API Paths
+
+```typescript
+const backendClient = createNavaiMobileBackendClient({
+  apiBaseUrl: 'https://api.myapp.com',
+  clientSecretPath: '/api/v1/realtime/secret',
+  functionsListPath: '/api/v1/functions/list',
+  functionsExecutePath: '/api/v1/functions/exec'
+});
+```
+
+### With Custom Fetch
+
+```typescript
+import { fetch as customFetch } from './custom-fetch';
+
+const backendClient = createNavaiMobileBackendClient({
+  apiBaseUrl: 'https://api.myapp.com',
+  fetchImpl: customFetch
+});
+```
+
+### Integration with Voice Session
+
+```typescript
+import {
+  createNavaiMobileBackendClient,
+  createNavaiMobileVoiceSession,
+  createReactNativeWebRtcTransport
+} from '@navai/voice-mobile';
+
+const backendClient = createNavaiMobileBackendClient({
+  apiBaseUrl: 'https://api.myapp.com'
+});
+
+const session = createNavaiMobileVoiceSession({
+  transport: createReactNativeWebRtcTransport({ globals: webrtc }),
+  backendClient
+});
+
+const response = await session.start({
+  model: 'gpt-4o-realtime-preview',
+  voice: 'alloy'
+});
+
+console.log('Backend functions:', response.backendFunctions);
+```
+
+## Error Handling
+
+### Create Client Secret Errors
+
+```typescript
+try {
+  const secret = await backendClient.createClientSecret();
+} catch (error) {
+  // HTTP error or invalid response
+  console.error('Failed to create client secret:', error.message);
+}
+```
+
+### List Functions Errors
+
+The `listFunctions` method never throws. Errors are returned as warnings:
+
+```typescript
+const { functions, warnings } = await backendClient.listFunctions();
+
+if (warnings.length > 0) {
+  console.warn('Failed to load some functions:', warnings);
+}
+
+// functions array may be empty if loading failed
+if (functions.length === 0) {
+  console.log('No backend functions available');
+}
+```
+
+### Execute Function Errors
+
+```typescript
+try {
+  const result = await backendClient.executeFunction({
+    functionName: 'get_weather',
+    payload: { location: 'SF' }
+  });
+} catch (error) {
+  // HTTP error, invalid response, or function execution error
+  console.error('Function execution failed:', error.message);
+}
+```
+
+## API Endpoints
+
+The backend client expects these endpoints:
+
+### POST /navai/realtime/client-secret
+
+Create a realtime client secret.
+
+**Request:**
+```json
+{
+  "model": "gpt-4o-realtime-preview",
+  "voice": "alloy",
+  "instructions": "You are a helpful assistant."
+}
+```
+
+**Response:**
+```json
+{
+  "value": "secret_abc123",
+  "expires_at": 1234567890
+}
+```
+
+### GET /navai/functions
+
+List available backend functions.
+
+**Response:**
+```json
+{
+  "items": [
+    {
+      "name": "get_weather",
+      "description": "Get current weather",
+      "source": "backend"
+    }
+  ],
+  "warnings": []
+}
+```
+
+### POST /navai/functions/execute
+
+Execute a backend function.
+
+**Request:**
+```json
+{
+  "function_name": "get_weather",
+  "payload": { "location": "San Francisco" }
+}
+```
+
+**Response:**
+```json
+{
+  "ok": true,
+  "result": { "temperature": 68, "condition": "sunny" }
+}
+```
+
+**Error Response:**
+```json
+{
+  "ok": false,
+  "error": "Function not found",
+  "details": "No function named 'get_weather'"
+}
+```
+
+## Related
+
+- [createNavaiMobileVoiceSession](/api/mobile/voice-session) - Voice session management
+- [createNavaiMobileAgentRuntime](/api/mobile/create-agent-runtime) - Agent runtime with backend integration
+- [useMobileVoiceAgent](/api/mobile/use-mobile-voice-agent) - Complete hook integration

@@ -1,0 +1,475 @@
+---
+title: createNavaiMobileVoiceSession
+description: Create a voice session that manages WebRTC transport and backend communication for mobile voice agents
+---
+
+## Overview
+
+The `createNavaiMobileVoiceSession` function creates a voice session that coordinates WebRTC transport, backend client communication, and real-time event handling. It provides a high-level interface for managing voice agent sessions.
+
+## Usage
+
+```typescript
+import {
+  createNavaiMobileVoiceSession,
+  createReactNativeWebRtcTransport,
+  createNavaiMobileBackendClient
+} from '@navai/voice-mobile';
+import { mediaDevices, RTCPeerConnection } from 'react-native-webrtc';
+
+const session = createNavaiMobileVoiceSession({
+  transport: createReactNativeWebRtcTransport({
+    globals: { mediaDevices, RTCPeerConnection },
+    model: 'gpt-4o-realtime-preview',
+    remoteAudioTrackVolume: 10
+  }),
+  backendClient: createNavaiMobileBackendClient({
+    apiBaseUrl: 'https://api.myapp.com'
+  }),
+  onRealtimeEvent: (event) => console.log('Event:', event),
+  onRealtimeError: (error) => console.error('Error:', error)
+});
+
+// Start the session
+const response = await session.start({
+  model: 'gpt-4o-realtime-preview',
+  voice: 'alloy'
+});
+
+console.log('Backend functions:', response.backendFunctions);
+
+// Send events
+await session.sendRealtimeEvent({
+  type: 'session.update',
+  session: { instructions: 'You are a helpful assistant.' }
+});
+
+// Execute backend function
+const result = await session.executeBackendFunction({
+  functionName: 'get_weather',
+  payload: { location: 'San Francisco' }
+});
+
+// Stop the session
+await session.stop();
+```
+
+## Options
+
+<ParamField path="transport" type="NavaiRealtimeTransport" required>
+  WebRTC transport instance. Create with `createReactNativeWebRtcTransport`.
+  
+  ```typescript
+  transport: createReactNativeWebRtcTransport({
+    globals: { mediaDevices, RTCPeerConnection }
+  })
+  ```
+</ParamField>
+
+<ParamField path="backendClient" type="NavaiMobileBackendClient">
+  Backend client instance. Create with `createNavaiMobileBackendClient`.
+  
+  If not provided, a client will be created using `backendClientOptions`.
+  
+  ```typescript
+  backendClient: createNavaiMobileBackendClient({
+    apiBaseUrl: 'https://api.myapp.com'
+  })
+  ```
+</ParamField>
+
+<ParamField path="backendClientOptions" type="CreateNavaiMobileBackendClientOptions">
+  Options for creating a backend client if `backendClient` is not provided.
+  
+  ```typescript
+  backendClientOptions: {
+    apiBaseUrl: 'https://api.myapp.com',
+    env: { NAVAI_API_URL: 'https://api.myapp.com' }
+  }
+  ```
+</ParamField>
+
+<ParamField path="onRealtimeEvent" type="(event: unknown) => void">
+  Callback for real-time events from the OpenAI Realtime API.
+  
+  ```typescript
+  onRealtimeEvent: (event) => {
+    console.log('Event type:', event.type);
+  }
+  ```
+</ParamField>
+
+<ParamField path="onRealtimeError" type="(error: unknown) => void">
+  Callback for transport and real-time errors.
+  
+  ```typescript
+  onRealtimeError: (error) => {
+    console.error('Realtime error:', error);
+  }
+  ```
+</ParamField>
+
+## Return Value
+
+Returns `NavaiMobileVoiceSession` object:
+
+<ResponseField name="start" type="(input?: StartNavaiMobileVoiceSessionInput) => Promise<StartNavaiMobileVoiceSessionResult>">
+  Start the voice session.
+  
+  <Expandable title="Input Parameters">
+    <ParamField path="model" type="string">
+      Model to use (e.g., `gpt-4o-realtime-preview`).
+    </ParamField>
+    
+    <ParamField path="voice" type="string">
+      Voice to use (e.g., `alloy`, `echo`, `shimmer`).
+    </ParamField>
+    
+    <ParamField path="instructions" type="string">
+      System instructions for the agent.
+    </ParamField>
+    
+    <ParamField path="language" type="string">
+      Language code (e.g., `en`, `es`).
+    </ParamField>
+    
+    <ParamField path="voiceAccent" type="string">
+      Voice accent preference.
+    </ParamField>
+    
+    <ParamField path="voiceTone" type="string">
+      Voice tone preference.
+    </ParamField>
+    
+    <ParamField path="apiKey" type="string">
+      API key override.
+    </ParamField>
+    
+    <ParamField path="preloadBackendFunctions" type="boolean">
+      Whether to preload backend functions. Defaults to `true`.
+    </ParamField>
+  </Expandable>
+  
+  <Expandable title="Return Value">
+    <ResponseField name="clientSecret" type="string">
+      The client secret used for the connection.
+    </ResponseField>
+    
+    <ResponseField name="backendFunctions" type="NavaiBackendFunctionDefinition[]">
+      Array of backend function definitions loaded from the backend.
+    </ResponseField>
+    
+    <ResponseField name="warnings" type="string[]">
+      Array of warning messages from backend function loading.
+    </ResponseField>
+  </Expandable>
+  
+  Throws error if session is already connecting or connected, or if connection fails.
+</ResponseField>
+
+<ResponseField name="stop" type="() => Promise<void>">
+  Stop the voice session and disconnect transport. Safe to call multiple times.
+</ResponseField>
+
+<ResponseField name="listBackendFunctions" type="(forceReload?: boolean) => Promise<BackendFunctionsResult>">
+  List available backend functions.
+  
+  <Expandable title="Parameters">
+    <ParamField path="forceReload" type="boolean">
+      If `true`, reload functions from backend. Otherwise use cached functions. Defaults to `false`.
+    </ParamField>
+  </Expandable>
+  
+  <Expandable title="Return Value">
+    <ResponseField name="functions" type="NavaiBackendFunctionDefinition[]">
+      Array of backend function definitions.
+    </ResponseField>
+    
+    <ResponseField name="warnings" type="string[]">
+      Array of warning messages.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="executeBackendFunction" type="(input: ExecuteNavaiBackendFunctionInput) => Promise<unknown>">
+  Execute a backend function.
+  
+  <Expandable title="Input Parameters">
+    <ParamField path="functionName" type="string" required>
+      Name of the function to execute.
+    </ParamField>
+    
+    <ParamField path="payload" type="Record<string, unknown> | null" required>
+      Function arguments object or `null`.
+    </ParamField>
+  </Expandable>
+  
+  Returns the function result. Throws error if execution fails.
+</ResponseField>
+
+<ResponseField name="sendRealtimeEvent" type="(event: unknown) => Promise<void>">
+  Send a real-time event to the OpenAI Realtime API.
+  
+  ```typescript
+  await session.sendRealtimeEvent({
+    type: 'session.update',
+    session: { instructions: 'New instructions' }
+  });
+  ```
+  
+  Throws error if transport doesn't support sending events.
+</ResponseField>
+
+<ResponseField name="getSnapshot" type="() => NavaiMobileVoiceSessionSnapshot">
+  Get current session snapshot.
+  
+  <Expandable title="Return Value">
+    <ResponseField name="state" type="'idle' | 'connecting' | 'connected' | 'error'">
+      Current session state.
+    </ResponseField>
+    
+    <ResponseField name="transportState" type="NavaiRealtimeTransportState | 'unknown'">
+      Current transport state.
+    </ResponseField>
+    
+    <ResponseField name="backendFunctions" type="NavaiBackendFunctionDefinition[]">
+      Cached backend functions.
+    </ResponseField>
+    
+    <ResponseField name="warnings" type="string[]">
+      Cached warning messages.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+## Examples
+
+### Basic Setup
+
+```typescript
+import {
+  createNavaiMobileVoiceSession,
+  createReactNativeWebRtcTransport,
+  createNavaiMobileBackendClient
+} from '@navai/voice-mobile';
+import { mediaDevices, RTCPeerConnection } from 'react-native-webrtc';
+
+const session = createNavaiMobileVoiceSession({
+  transport: createReactNativeWebRtcTransport({
+    globals: { mediaDevices, RTCPeerConnection }
+  }),
+  backendClient: createNavaiMobileBackendClient({
+    apiBaseUrl: process.env.NAVAI_API_URL
+  })
+});
+
+const response = await session.start();
+console.log('Session started with', response.backendFunctions.length, 'functions');
+```
+
+### With Event Handlers
+
+```typescript
+const session = createNavaiMobileVoiceSession({
+  transport,
+  backendClient,
+  onRealtimeEvent: (event) => {
+    console.log('[Event]', event.type);
+    
+    if (event.type === 'conversation.item.created') {
+      console.log('New conversation item:', event.item);
+    }
+    
+    if (event.type === 'response.audio_transcript.done') {
+      console.log('Transcript:', event.transcript);
+    }
+  },
+  onRealtimeError: (error) => {
+    console.error('[Error]', error);
+    // Handle error (e.g., show error message to user)
+  }
+});
+```
+
+### Custom Voice Configuration
+
+```typescript
+const response = await session.start({
+  model: 'gpt-4o-realtime-preview',
+  voice: 'shimmer',
+  instructions: 'You are a helpful fitness coach. Be encouraging and motivational.',
+  language: 'en'
+});
+```
+
+### Preloading Backend Functions
+
+```typescript
+// Preload functions during start (default)
+const response = await session.start({
+  preloadBackendFunctions: true
+});
+
+console.log('Functions:', response.backendFunctions);
+
+// Or load functions separately
+const { functions, warnings } = await session.listBackendFunctions(true);
+console.log('Available functions:', functions.map(f => f.name));
+```
+
+### Executing Backend Functions
+
+```typescript
+try {
+  const weatherResult = await session.executeBackendFunction({
+    functionName: 'get_weather',
+    payload: {
+      location: 'San Francisco, CA',
+      units: 'fahrenheit'
+    }
+  });
+  
+  console.log('Weather:', weatherResult);
+} catch (error) {
+  console.error('Function execution failed:', error.message);
+}
+```
+
+### Sending Events
+
+```typescript
+// Update session instructions
+await session.sendRealtimeEvent({
+  type: 'session.update',
+  session: {
+    type: 'realtime',
+    instructions: 'You are now a Spanish tutor.',
+    tools: [...],
+    tool_choice: 'auto'
+  }
+});
+
+// Create a user message
+await session.sendRealtimeEvent({
+  type: 'conversation.item.create',
+  item: {
+    type: 'message',
+    role: 'user',
+    content: [{ type: 'text', text: 'Hello!' }]
+  }
+});
+
+// Trigger response
+await session.sendRealtimeEvent({
+  type: 'response.create'
+});
+```
+
+### Session Lifecycle Management
+
+```typescript
+const session = createNavaiMobileVoiceSession({ transport, backendClient });
+
+try {
+  // Start session
+  const response = await session.start();
+  console.log('Started with warnings:', response.warnings);
+  
+  // Check state
+  const snapshot = session.getSnapshot();
+  console.log('State:', snapshot.state); // 'connected'
+  console.log('Transport:', snapshot.transportState); // 'connected'
+  
+  // Use session...
+  
+} catch (error) {
+  console.error('Session failed:', error);
+} finally {
+  // Clean up
+  await session.stop();
+  console.log('Session stopped');
+}
+```
+
+### Integration with Agent Runtime
+
+```typescript
+import {
+  createNavaiMobileVoiceSession,
+  createNavaiMobileAgentRuntime,
+  loadNavaiFunctions
+} from '@navai/voice-mobile';
+
+const session = createNavaiMobileVoiceSession({ transport, backendClient });
+
+// Start session and get backend functions
+const response = await session.start();
+
+// Load frontend functions
+const functionsRegistry = await loadNavaiFunctions(functionModuleLoaders);
+
+// Create agent runtime
+const agentRuntime = createNavaiMobileAgentRuntime({
+  navigate: (path) => navigation.navigate(path),
+  routes,
+  functionsRegistry,
+  backendFunctions: response.backendFunctions,
+  executeBackendFunction: session.executeBackendFunction
+});
+
+// Configure session with agent runtime
+await session.sendRealtimeEvent({
+  type: 'session.update',
+  session: {
+    type: 'realtime',
+    instructions: agentRuntime.session.instructions,
+    tools: agentRuntime.session.tools,
+    tool_choice: 'auto'
+  }
+});
+```
+
+## Session States
+
+- **idle**: Session not started
+- **connecting**: Starting session (creating secret, connecting transport, loading functions)
+- **connected**: Session active and ready
+- **error**: Session failed to start or encountered error
+
+## Error Handling
+
+```typescript
+try {
+  await session.start();
+} catch (error) {
+  console.error('Failed to start session:', error.message);
+  
+  const snapshot = session.getSnapshot();
+  console.log('Session state:', snapshot.state); // 'error'
+  console.log('Transport state:', snapshot.transportState);
+}
+
+// Sending events
+try {
+  await session.sendRealtimeEvent({ type: 'session.update', ... });
+} catch (error) {
+  console.error('Failed to send event:', error.message);
+}
+
+// Backend functions
+try {
+  const result = await session.executeBackendFunction({
+    functionName: 'unknown_function',
+    payload: null
+  });
+} catch (error) {
+  console.error('Function execution failed:', error.message);
+}
+```
+
+## Related
+
+- [useMobileVoiceAgent](/api/mobile/use-mobile-voice-agent) - High-level React hook
+- [createReactNativeWebRtcTransport](/api/mobile/webrtc-transport) - WebRTC transport
+- [createNavaiMobileBackendClient](/api/mobile/backend-client) - Backend client
+- [createNavaiMobileAgentRuntime](/api/mobile/create-agent-runtime) - Agent runtime

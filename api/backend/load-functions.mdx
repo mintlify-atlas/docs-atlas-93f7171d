@@ -1,0 +1,250 @@
+---
+title: "loadNavaiFunctions"
+description: "Load and register NAVAI function modules into a callable registry"
+---
+
+## Overview
+
+The `loadNavaiFunctions` function dynamically loads TypeScript/JavaScript modules and extracts callable functions, class methods, and object members into a registry. This registry can be used to execute functions by name at runtime, enabling OpenAI Realtime API function calling.
+
+## Function Signature
+
+```typescript
+async function loadNavaiFunctions(
+  functionModuleLoaders: NavaiFunctionModuleLoaders
+): Promise<NavaiFunctionsRegistry>
+```
+
+## Parameters
+
+<ParamField path="functionModuleLoaders" type="NavaiFunctionModuleLoaders" required>
+  A record mapping module paths to their dynamic import loaders.
+  
+  ```typescript
+  type NavaiFunctionModuleLoaders = Record<string, () => Promise<unknown>>;
+  ```
+  
+  **Example:**
+  ```typescript
+  {
+    'src/ai/functions-modules/weather.ts': () => import('./weather'),
+    'src/ai/functions-modules/calculator.ts': () => import('./calculator')
+  }
+  ```
+</ParamField>
+
+## Return Type
+
+<ResponseField name="NavaiFunctionsRegistry" type="object">
+  A registry containing all loaded functions with lookup capabilities.
+  
+  <Expandable title="NavaiFunctionsRegistry properties">
+    <ResponseField name="byName" type="Map<string, NavaiFunctionDefinition>" required>
+      Map of function names to their definitions for O(1) lookup.
+    </ResponseField>
+
+    <ResponseField name="ordered" type="NavaiFunctionDefinition[]" required>
+      Array of all function definitions in the order they were loaded.
+    </ResponseField>
+
+    <ResponseField name="warnings" type="string[]" required>
+      Array of warning messages from the loading process (e.g., ignored modules, duplicate names).
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+## Type Definitions
+
+### NavaiFunctionDefinition
+
+```typescript
+type NavaiFunctionDefinition = {
+  name: string;              // Normalized function name (snake_case)
+  description: string;       // Human-readable description
+  source: string;            // Module path and export name
+  run: (                     // Callable function
+    payload: NavaiFunctionPayload,
+    context: NavaiFunctionContext
+  ) => Promise<unknown> | unknown;
+};
+```
+
+### NavaiFunctionPayload
+
+```typescript
+type NavaiFunctionPayload = Record<string, unknown>;
+```
+
+The payload object passed to functions. Special keys:
+- `args` or `arguments`: Array of direct arguments
+- `value`: Single value argument
+- `constructorArgs`: Constructor arguments for class methods
+- `methodArgs`: Method arguments for class methods
+
+### NavaiFunctionContext
+
+```typescript
+type NavaiFunctionContext = Record<string, unknown>;
+```
+
+Context object passed to functions (e.g., Express request object).
+
+## Function Loading Behavior
+
+The loader automatically handles different export patterns:
+
+### 1. Exported Functions
+
+```typescript
+// weather.ts
+export function getCurrentWeather(location: string) {
+  return { temp: 72, location };
+}
+```
+
+Registered as: `get_current_weather`
+
+### 2. Default Function Export
+
+```typescript
+// calculator.ts
+export default function add(a: number, b: number) {
+  return a + b;
+}
+```
+
+Registered as: `add` (uses function name)
+
+### 3. Class Exports
+
+```typescript
+// EmailService.ts
+export class EmailService {
+  sendEmail(to: string, subject: string) {
+    // Send email logic
+  }
+  
+  scheduleEmail(to: string, time: Date) {
+    // Schedule logic
+  }
+}
+```
+
+Registered as:
+- `email_service_send_email`
+- `email_service_schedule_email`
+
+### 4. Object Exports
+
+```typescript
+// utils.ts
+export const math = {
+  add: (a: number, b: number) => a + b,
+  multiply: (a: number, b: number) => a * b
+};
+```
+
+Registered as:
+- `math_add`
+- `math_multiply`
+
+## Example Usage
+
+<CodeGroup>
+
+```typescript Basic Usage
+import { loadNavaiFunctions } from '@navai/voice-backend';
+
+const loaders = {
+  'src/functions/weather.ts': () => import('./functions/weather'),
+  'src/functions/calculator.ts': () => import('./functions/calculator')
+};
+
+const registry = await loadNavaiFunctions(loaders);
+
+console.log('Loaded functions:', registry.ordered.map(f => f.name));
+console.log('Warnings:', registry.warnings);
+
+// Execute a function
+const weatherFn = registry.byName.get('get_current_weather');
+if (weatherFn) {
+  const result = await weatherFn.run({ location: 'San Francisco' }, {});
+  console.log(result);
+}
+```
+
+```typescript With Runtime Config
+import { 
+  loadNavaiFunctions,
+  resolveNavaiBackendRuntimeConfig 
+} from '@navai/voice-backend';
+
+// Automatically scan for function modules
+const runtimeConfig = await resolveNavaiBackendRuntimeConfig({
+  baseDir: process.cwd(),
+  functionsFolders: 'src/ai/functions-modules',
+  includeExtensions: ['ts', 'js'],
+  exclude: ['**/node_modules/**', '**/*.test.ts']
+});
+
+const registry = await loadNavaiFunctions(
+  runtimeConfig.functionModuleLoaders
+);
+
+console.log('Loaded', registry.ordered.length, 'functions');
+```
+
+```typescript Executing Functions
+import { loadNavaiFunctions } from '@navai/voice-backend';
+
+const registry = await loadNavaiFunctions(loaders);
+
+// Simple function call
+const addFn = registry.byName.get('add');
+const sum = await addFn?.run({ args: [5, 3] }, {});
+
+// Class method call
+const emailFn = registry.byName.get('email_service_send_email');
+const emailResult = await emailFn?.run({
+  constructorArgs: [],
+  methodArgs: ['user@example.com', 'Hello']
+}, {});
+
+// With context
+const result = await someFn?.run(
+  { value: 'input' },
+  { req: expressRequest }
+);
+```
+
+</CodeGroup>
+
+## Name Normalization
+
+Function names are automatically normalized to snake_case:
+
+- `getCurrentWeather` → `get_current_weather`
+- `EmailService.sendEmail` → `email_service_send_email`
+- `math.add` → `math_add`
+
+Duplicate names are automatically renamed with numeric suffixes (`_2`, `_3`, etc.) and a warning is emitted.
+
+## Warnings
+
+The function emits warnings for:
+
+- Modules with no exports
+- Modules with no callable exports
+- Classes with no instance methods
+- Objects with no callable members
+- Duplicate function names (after normalization)
+- Module loading failures
+- TypeScript declaration files (`.d.ts` - automatically skipped)
+
+<Note>
+  Always check the `warnings` array in production to catch configuration issues early.
+</Note>
+
+## Source Reference
+
+Defined in: `packages/voice-backend/src/functions.ts:278`

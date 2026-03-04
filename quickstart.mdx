@@ -1,80 +1,371 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: Quickstart
+description: Get started with NAVAI voice navigation in 5 minutes with a complete working example
 ---
 
-## Get started in three steps
+This guide walks you through setting up a complete voice-enabled application with backend and frontend integration.
 
-Get your documentation site running locally and make your first customization.
+<Note>
+You'll need an OpenAI API key with access to the Realtime API. Get one at [platform.openai.com](https://platform.openai.com).
+</Note>
 
-### Step 1: Set up your local environment
+## Prerequisites
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+- Node.js 20 or higher
+- npm or yarn package manager
+- OpenAI API key
+- A React application (we'll use Vite)
 
-### Step 2: Deploy your changes
+## Backend setup
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+First, set up an Express backend that generates OpenAI credentials and exposes function execution routes.
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+<Steps>
+  <Step title="Install backend dependencies">
+    ```bash
+    npm install @navai/voice-backend express cors dotenv
+    ```
+  </Step>
+  
+  <Step title="Create environment variables">
+    Create a `.env` file in your backend directory:
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+    ```env
+    OPENAI_API_KEY=sk-proj-...
+    OPENAI_REALTIME_MODEL=gpt-4o-realtime-preview-2024-12-17
+    OPENAI_REALTIME_VOICE=alloy
+    OPENAI_REALTIME_INSTRUCTIONS=You are a helpful voice assistant for navigating a web application.
+    OPENAI_REALTIME_LANGUAGE=English
+    OPENAI_REALTIME_VOICE_ACCENT=neutral American English
+    OPENAI_REALTIME_VOICE_TONE=friendly and professional
+    OPENAI_REALTIME_CLIENT_SECRET_TTL=600
+    NAVAI_FUNCTIONS_FOLDERS=src/ai/functions
+    NAVAI_CORS_ORIGIN=http://localhost:5173
+    NAVAI_ALLOW_FRONTEND_API_KEY=false
+    PORT=3000
+    ```
 
-### Step 3: Go live
+    <Info>
+    **Key settings:**
+    - `OPENAI_API_KEY`: Your OpenAI API key (keep this secret!)
+    - `OPENAI_REALTIME_CLIENT_SECRET_TTL`: Credential lifetime in seconds (10-7200)
+    - `NAVAI_CORS_ORIGIN`: Comma-separated list of allowed origins
+    - `NAVAI_FUNCTIONS_FOLDERS`: Paths to your backend function modules
+    </Info>
+  </Step>
+  
+  <Step title="Create the Express server">
+    Create `src/server.ts`:
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+    ```typescript
+    import "dotenv/config";
+    import express from "express";
+    import cors from "cors";
+    import { registerNavaiExpressRoutes } from "@navai/voice-backend";
+
+    const app = express();
+    app.use(express.json());
+
+    const corsOrigin = process.env.NAVAI_CORS_ORIGIN?.split(",").map((s) => s.trim()) ?? "*";
+    app.use(cors({ origin: corsOrigin }));
+
+    app.get("/health", (_req, res) => {
+      res.json({ ok: true });
+    });
+
+    // Register NAVAI routes automatically
+    registerNavaiExpressRoutes(app);
+
+    const port = Number(process.env.PORT ?? "3000");
+    app.listen(port, () => {
+      console.log(`API on http://localhost:${port}`);
+    });
+    ```
+
+    The `registerNavaiExpressRoutes` function automatically registers:
+    - `POST /navai/realtime/client-secret`
+    - `GET /navai/functions`
+    - `POST /navai/functions/execute`
+  </Step>
+  
+  <Step title="Create a backend function (optional)">
+    Create `src/ai/functions/hello.ts`:
+
+    ```typescript
+    export function greet_user(payload: { name?: string }) {
+      const name = payload.name || "there";
+      return { message: `Hello, ${name}! Welcome to NAVAI.` };
+    }
+    ```
+
+    <Note>
+    Backend functions are automatically discovered from the folders specified in `NAVAI_FUNCTIONS_FOLDERS`. The function name becomes the tool name that the AI agent can call.
+    </Note>
+  </Step>
+  
+  <Step title="Start the backend">
+    ```bash
+    npx tsx src/server.ts
+    ```
+
+    You should see: `API on http://localhost:3000`
+  </Step>
+</Steps>
+
+## Frontend setup
+
+Now integrate the voice agent into your React application.
+
+<Steps>
+  <Step title="Install frontend dependencies">
+    ```bash
+    npm install @navai/voice-frontend react-router-dom @openai/agents
+    ```
+  </Step>
+  
+  <Step title="Configure environment variables">
+    Create a `.env` file in your frontend directory:
+
+    ```env
+    NAVAI_API_URL=http://localhost:3000
+    NAVAI_FUNCTIONS_FOLDERS=src/ai/functions-modules
+    NAVAI_ROUTES_FILE=src/ai/routes.ts
+    ```
+
+    <Info>
+    These variables are prefixed with `NAVAI_` (not `VITE_` or `REACT_APP_`). The NAVAI packages handle the environment variable resolution internally.
+    </Info>
+  </Step>
+  
+  <Step title="Define your routes">
+    Create `src/ai/routes.ts`:
+
+    ```typescript
+    import type { NavaiRoute } from "@navai/voice-frontend";
+
+    export const NAVAI_ROUTE_ITEMS: NavaiRoute[] = [
+      {
+        name: "home",
+        path: "/",
+        description: "Landing page with instructions and status",
+        synonyms: ["inicio", "start", "main"]
+      },
+      {
+        name: "profile",
+        path: "/profile",
+        description: "User profile area",
+        synonyms: ["perfil", "account", "my profile"]
+      },
+      {
+        name: "settings",
+        path: "/settings",
+        description: "Preferences and app settings",
+        synonyms: ["ajustes", "configuration", "config"]
+      }
+    ];
+    ```
+
+    <Note>
+    Each route needs a `name`, `path`, and `description`. Add `synonyms` to help the AI understand different ways users might refer to the same page.
+    </Note>
+  </Step>
+  
+  <Step title="Generate module loaders">
+    Create `src/ai/generated-module-loaders.ts`:
+
+    ```typescript
+    import type { NavaiFunctionModuleLoaders } from "@navai/voice-frontend";
+
+    // This file can be auto-generated using navai-generate-web-loaders
+    // For now, create it manually or leave empty if you have no frontend functions
+    export const NAVAI_WEB_MODULE_LOADERS: NavaiFunctionModuleLoaders = {};
+    ```
+
+    <Info>
+    If you install `@navai/voice-frontend`, you can run `npx navai-generate-web-loaders` to automatically generate this file based on your `NAVAI_FUNCTIONS_FOLDERS`.
+    </Info>
+  </Step>
+  
+  <Step title="Create the voice navigator component">
+    Create `src/components/VoiceNavigator.tsx`:
+
+    ```tsx
+    import { useWebVoiceAgent } from "@navai/voice-frontend";
+    import { useNavigate } from "react-router-dom";
+    import { NAVAI_WEB_MODULE_LOADERS } from "../ai/generated-module-loaders";
+    import { NAVAI_ROUTE_ITEMS } from "../ai/routes";
+
+    export function VoiceNavigator() {
+      const navigate = useNavigate();
+      const agent = useWebVoiceAgent({
+        navigate,
+        moduleLoaders: NAVAI_WEB_MODULE_LOADERS,
+        defaultRoutes: NAVAI_ROUTE_ITEMS,
+        env: import.meta.env as Record<string, string | undefined>
+      });
+
+      return (
+        <div>
+          {!agent.isConnected ? (
+            <button 
+              onClick={() => void agent.start()} 
+              disabled={agent.isConnecting}
+            >
+              {agent.isConnecting ? "Connecting..." : "Start Voice"}
+            </button>
+          ) : (
+            <button onClick={agent.stop}>
+              Stop Voice
+            </button>
+          )}
+          <p>Status: {agent.status}</p>
+          {agent.error && <p style={{ color: "red" }}>{agent.error}</p>}
+        </div>
+      );
+    }
+    ```
+  </Step>
+  
+  <Step title="Add the component to your app">
+    Update your `src/App.tsx`:
+
+    ```tsx
+    import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
+    import { VoiceNavigator } from "./components/VoiceNavigator";
+
+    function HomePage() {
+      return <div><h1>Home</h1><p>Welcome to the home page</p></div>;
+    }
+
+    function ProfilePage() {
+      return <div><h1>Profile</h1><p>Your profile information</p></div>;
+    }
+
+    function SettingsPage() {
+      return <div><h1>Settings</h1><p>App settings and preferences</p></div>;
+    }
+
+    export function App() {
+      return (
+        <BrowserRouter>
+          <div>
+            <header>
+              <h1>NAVAI Voice App</h1>
+              <nav>
+                <Link to="/">Home</Link>
+                <Link to="/profile">Profile</Link>
+                <Link to="/settings">Settings</Link>
+              </nav>
+              <VoiceNavigator />
+            </header>
+            <main>
+              <Routes>
+                <Route path="/" element={<HomePage />} />
+                <Route path="/profile" element={<ProfilePage />} />
+                <Route path="/settings" element={<SettingsPage />} />
+              </Routes>
+            </main>
+          </div>
+        </BrowserRouter>
+      );
+    }
+    ```
+  </Step>
+  
+  <Step title="Start the frontend">
+    ```bash
+    npm run dev
+    ```
+
+    Open your browser to `http://localhost:5173` (or your configured port).
+  </Step>
+</Steps>
+
+## Test your integration
+
+Now you can test the voice navigation:
+
+<Steps>
+  <Step title="Click the Start Voice button">
+    The button will show "Connecting..." while establishing the session.
+  </Step>
+  
+  <Step title="Grant microphone permissions">
+    Your browser will ask for microphone access. Click "Allow".
+  </Step>
+  
+  <Step title="Speak commands">
+    Try these voice commands:
+    - "Take me to the profile page"
+    - "Go to settings"
+    - "Navigate to home"
+    - "Open profile"
+  </Step>
+  
+  <Step title="Test backend functions (if configured)">
+    If you created the `greet_user` function:
+    - "Greet me"
+    - "Say hello to Alex"
+  </Step>
+</Steps>
+
+<Note>
+The AI agent understands natural variations of commands. You can say "take me to", "go to", "open", "show me", etc.
+</Note>
+
+## Add a frontend function
+
+You can also create functions that run in the browser:
+
+Create `src/ai/functions-modules/session/logout.fn.ts`:
+
+```typescript
+export function logout_user(context: { navigate: (path: string) => void }) {
+  try {
+    localStorage.removeItem("auth_token");
+    localStorage.removeItem("refresh_token");
+  } catch {
+    // Ignore storage errors
+  }
+
+  context.navigate("/");
+  return { ok: true, message: "Session closed." };
+}
+```
+
+Now users can say "log me out" or "sign out" to trigger this function.
+
+<Info>
+Frontend functions receive a `context` object with the `navigate` function, allowing them to programmatically change routes.
+</Info>
+
+## Common issues
+
+<Warning>
+**CORS errors**: Make sure your backend's `NAVAI_CORS_ORIGIN` includes your frontend URL.
+</Warning>
+
+<Warning>
+**Connection fails**: Verify your `OPENAI_API_KEY` is valid and has Realtime API access.
+</Warning>
+
+<Warning>
+**No audio**: Check that your browser has microphone permissions and WebRTC support.
+</Warning>
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
-
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Backend configuration" icon="server" href="/backend/express-setup">
+    Learn about advanced backend options and custom function execution
+  </Card>
+  <Card title="Frontend hooks" icon="code" href="/api/frontend/use-web-voice-agent">
+    Explore the full API of `useWebVoiceAgent` and customization options
+  </Card>
+  <Card title="Function execution" icon="function" href="/concepts/function-execution">
+    Understand how to create and organize voice-enabled functions
+  </Card>
+  <Card title="Mobile integration" icon="mobile" href="/mobile/react-native">
+    Add voice navigation to React Native and Expo apps
+  </Card>
 </CardGroup>
-
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>

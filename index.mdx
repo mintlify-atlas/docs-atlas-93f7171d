@@ -1,97 +1,220 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: NAVAI
+mode: custom
 ---
 
-## Setting up
+<div className="relative bg-gradient-to-br from-[#0f172a] via-[#1e293b] to-[#0f172a] dark:bg-gradient-to-br dark:from-[#0f1117] dark:via-[#1a1d27] dark:to-[#0f1117] py-20 overflow-hidden">
+  <div className="absolute inset-0 bg-grid-white/[0.02] bg-[size:50px_50px]" />
+  <div className="max-w-6xl mx-auto px-6 relative z-10">
+    <div className="flex flex-col lg:flex-row items-center gap-12">
+      <div className="flex-1 text-center lg:text-left">
+        <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-white mb-6">
+          Voice-First AI Navigation
+        </h1>
+        <p className="text-lg sm:text-xl text-gray-300 dark:text-gray-400 max-w-2xl mb-8">
+          Build voice-first experiences where an AI agent can understand natural speech, navigate your app's UI automatically, and execute frontend or backend functions in real time — all powered by seamless voice interaction, without clicks.
+        </p>
+        <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start flex-wrap">
+          <a
+            href="/quickstart"
+            className="inline-flex items-center justify-center px-6 py-3 rounded-lg bg-[#48e2f5] hover:bg-[#3cd1e4] text-[#0f172a] font-semibold transition-colors"
+          >
+            Get Started
+          </a>
+          <a
+            href="/api/backend/register-routes"
+            className="inline-flex items-center justify-center px-6 py-3 rounded-lg border border-white/30 bg-white/10 hover:bg-white/20 text-white font-semibold transition-colors"
+          >
+            API Reference
+          </a>
+        </div>
+      </div>
+      <div className="flex-1 hidden lg:block">
+        <div className="relative">
+          <div className="absolute inset-0 bg-[#48e2f5]/20 blur-3xl rounded-full" />
+          <svg className="w-full h-auto relative z-10" viewBox="0 0 400 400" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="200" cy="200" r="150" stroke="#48e2f5" strokeWidth="2" opacity="0.3" />
+            <circle cx="200" cy="200" r="120" stroke="#48e2f5" strokeWidth="2" opacity="0.5" />
+            <circle cx="200" cy="200" r="90" stroke="#48e2f5" strokeWidth="3" opacity="0.7" />
+            <circle cx="200" cy="200" r="20" fill="#48e2f5" />
+            <path d="M200 200L280 150" stroke="#bfb6ea" strokeWidth="2" opacity="0.6" />
+            <path d="M200 200L320 200" stroke="#bfb6ea" strokeWidth="2" opacity="0.6" />
+            <path d="M200 200L280 250" stroke="#bfb6ea" strokeWidth="2" opacity="0.6" />
+            <circle cx="280" cy="150" r="12" fill="#bfb6ea" />
+            <circle cx="320" cy="200" r="12" fill="#bfb6ea" />
+            <circle cx="280" cy="250" r="12" fill="#bfb6ea" />
+          </svg>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 
-Get your documentation site up and running in minutes.
+<div className="mt-16 mb-16 max-w-5xl mx-auto px-6">
+  <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-4">
+    Quick start
+  </h2>
+  <p className="text-base text-gray-600 dark:text-gray-400 mb-8">
+    Get your voice-enabled application up and running in minutes
+  </p>
 
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
+  <Steps>
+    <Step title="Install the packages">
+      Install the backend and frontend packages for your platform.
 
-## Make it yours
+      <CodeGroup>
+      ```bash npm
+      npm install @navai/voice-backend @navai/voice-frontend
+      ```
+      ```bash yarn
+      yarn add @navai/voice-backend @navai/voice-frontend
+      ```
+      ```bash pnpm
+      pnpm add @navai/voice-backend @navai/voice-frontend
+      ```
+      </CodeGroup>
+    </Step>
 
-Design a docs site that looks great and empowers your users.
+    <Step title="Set up your backend">
+      Configure your Express server with NAVAI routes to handle client secrets and function execution.
 
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
-  </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
-  </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
-  </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
-  </Card>
-</Columns>
+      ```typescript
+      import express from "express";
+      import { registerNavaiExpressRoutes } from "@navai/voice-backend";
 
-## Create beautiful pages
+      const app = express();
+      app.use(express.json());
 
-Everything you need to create world-class documentation.
+      registerNavaiExpressRoutes(app);
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+      app.listen(3000, () => {
+        console.log("Server running on port 3000");
+      });
+      ```
 
-## Need inspiration?
+      <Note>
+        Set your `OPENAI_API_KEY` environment variable to enable the Realtime API integration.
+      </Note>
+    </Step>
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+    <Step title="Add voice to your React app">
+      Use the `useWebVoiceAgent` hook to add voice interaction to your frontend.
+
+      ```tsx
+      import { useWebVoiceAgent } from "@navai/voice-frontend";
+
+      function App() {
+        const { isConnected, connect, disconnect } = useWebVoiceAgent({
+          backendUrl: "http://localhost:3000"
+        });
+
+        return (
+          <div>
+            <button onClick={isConnected ? disconnect : connect}>
+              {isConnected ? "Disconnect" : "Start Voice"}
+            </button>
+          </div>
+        );
+      }
+      ```
+    </Step>
+
+    <Step title="Define voice-triggered functions">
+      Create functions that can be executed via voice commands.
+
+      ```typescript
+      export const weatherFunction = {
+        name: "get_weather",
+        description: "Get the current weather for a location",
+        parameters: {
+          type: "object",
+          properties: {
+            location: { type: "string" }
+          }
+        },
+        run: async ({ location }) => {
+          return { temperature: 72, condition: "sunny" };
+        }
+      };
+      ```
+
+      Learn more in the [function execution guide](/concepts/function-execution).
+    </Step>
+  </Steps>
+</div>
+
+<div className="mt-16 mb-16 max-w-5xl mx-auto px-6">
+  <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-4">
+    Explore by platform
+  </h2>
+  <p className="text-base text-gray-600 dark:text-gray-400 mb-8">
+    Choose your development platform to get started
+  </p>
+
+  <CardGroup cols={3}>
+    <Card title="Web applications" icon="browser" href="/frontend/react-web">
+      Build voice-enabled React web apps with automatic UI navigation
+    </Card>
+    <Card title="Mobile apps" icon="mobile" href="/mobile/react-native">
+      Add voice to React Native and Expo apps with WebRTC transport
+    </Card>
+    <Card title="Backend services" icon="server" href="/backend/express-setup">
+      Set up secure backend routes for client secrets and function execution
+    </Card>
+  </CardGroup>
+</div>
+
+<div className="mt-16 mb-16 max-w-5xl mx-auto px-6">
+  <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-4">
+    Core features
+  </h2>
+  <p className="text-base text-gray-600 dark:text-gray-400 mb-8">
+    Everything you need for voice-first experiences
+  </p>
+
+  <CardGroup cols={2}>
+    <Card title="Real-time voice interaction" icon="microphone" href="/concepts/voice-runtime">
+      Powered by OpenAI Realtime API for natural, low-latency conversations
+    </Card>
+    <Card title="UI navigation" icon="route" href="/concepts/ui-navigation">
+      Let users navigate your app with voice commands — no clicks required
+    </Card>
+    <Card title="Function execution" icon="bolt" href="/concepts/function-execution">
+      Execute frontend and backend functions dynamically via voice
+    </Card>
+    <Card title="Multi-platform support" icon="grid" href="/introduction">
+      Works with React, React Native, Expo, and any backend framework
+    </Card>
+    <Card title="Secure credentials" icon="shield" href="/backend/client-secrets">
+      Ephemeral client secrets for secure OpenAI Realtime API access
+    </Card>
+    <Card title="Multilingual" icon="language" href="/guides/multilingual-support">
+      Support multiple languages with customizable accents and tones
+    </Card>
+  </CardGroup>
+</div>
+
+<div className="mt-16 mb-16 max-w-5xl mx-auto px-6">
+  <div className="bg-gradient-to-r from-[#0f172a] to-[#1e293b] dark:from-[#1a1d27] dark:to-[#242838] rounded-2xl p-8 sm:p-12 text-center border border-[#48e2f5]/20">
+    <h2 className="text-2xl sm:text-3xl font-bold text-white mb-4">
+      Ready to build voice-first?
+    </h2>
+    <p className="text-lg text-gray-300 dark:text-gray-400 mb-8 max-w-2xl mx-auto">
+      Get started with the quickstart guide or explore the API reference to integrate NAVAI into your application.
+    </p>
+    <div className="flex flex-col sm:flex-row gap-4 justify-center">
+      <a
+        href="/quickstart"
+        className="inline-flex items-center justify-center px-6 py-3 rounded-lg bg-[#48e2f5] hover:bg-[#3cd1e4] text-[#0f172a] font-semibold transition-colors"
+      >
+        View Quickstart
+      </a>
+      <a
+        href="/concepts/architecture"
+        className="inline-flex items-center justify-center px-6 py-3 rounded-lg border border-white/30 bg-white/10 hover:bg-white/20 text-white font-semibold transition-colors"
+      >
+        Learn Core Concepts
+      </a>
+    </div>
+  </div>
+</div>

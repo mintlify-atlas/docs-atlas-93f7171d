@@ -1,0 +1,578 @@
+---
+title: Expo Setup
+description: Configure Expo projects with development builds for voice navigation
+---
+
+# Expo Setup
+
+Expo support requires a **development build** because `react-native-webrtc` uses native modules that are not available in Expo Go. This guide walks you through the complete setup process.
+
+<Warning>
+  `react-native-webrtc` is **not compatible with Expo Go**. You must create a development build or use bare React Native.
+</Warning>
+
+## Prerequisites
+
+- Expo SDK 49 or higher
+- Node.js 18 or higher
+- iOS Simulator or Android Emulator (or physical devices)
+- Expo CLI: `npm install -g expo-cli`
+- EAS CLI: `npm install -g eas-cli`
+
+## Installation
+
+<Steps>
+  <Step title="Install dependencies">
+    Add the required packages to your Expo project:
+
+    ```bash
+    npx expo install @navai/voice-mobile react-native-webrtc
+    ```
+
+    <Info>
+      `npx expo install` ensures version compatibility with your Expo SDK version.
+    </Info>
+  </Step>
+
+  <Step title="Configure app.json">
+    Add plugin configuration and permissions to your `app.json`:
+
+    ```json
+    {
+      "expo": {
+        "name": "YourApp",
+        "slug": "your-app",
+        "plugins": [
+          [
+            "react-native-webrtc",
+            {
+              "cameraPermission": false,
+              "microphonePermission": "Allow $(PRODUCT_NAME) to access your microphone for voice navigation"
+            }
+          ]
+        ],
+        "ios": {
+          "infoPlist": {
+            "NSMicrophoneUsageDescription": "This app needs microphone access for voice navigation",
+            "UIBackgroundModes": ["audio"]
+          }
+        },
+        "android": {
+          "permissions": [
+            "RECORD_AUDIO",
+            "INTERNET",
+            "MODIFY_AUDIO_SETTINGS"
+          ]
+        }
+      }
+    }
+    ```
+
+    <Note>
+      Set `cameraPermission` to `false` since voice navigation only requires microphone access.
+    </Note>
+  </Step>
+
+  <Step title="Create development build">
+    Build the development client for your target platform:
+
+    <CodeGroup>
+      ```bash iOS Simulator
+      npx expo run:ios
+      ```
+
+      ```bash Android Emulator
+      npx expo run:android
+      ```
+
+      ```bash EAS Build (iOS)
+      eas build --profile development --platform ios
+      ```
+
+      ```bash EAS Build (Android)
+      eas build --profile development --platform android
+      ```
+    </CodeGroup>
+
+    <Warning>
+      The first build may take 10-20 minutes. Subsequent builds with `expo run` are much faster.
+    </Warning>
+  </Step>
+
+  <Step title="Configure EAS (Optional)">
+    If using EAS Build, create or update `eas.json`:
+
+    ```json
+    {
+      "build": {
+        "development": {
+          "developmentClient": true,
+          "distribution": "internal"
+        },
+        "preview": {
+          "distribution": "internal"
+        },
+        "production": {}
+      }
+    }
+    ```
+  </Step>
+</Steps>
+
+## WebRTC Configuration
+
+Configure the WebRTC transport for your Expo app:
+
+```typescript
+import { createReactNativeWebRtcTransport } from '@navai/voice-mobile';
+
+// Import react-native-webrtc
+const webrtc = require('react-native-webrtc');
+
+const transport = createReactNativeWebRtcTransport({
+  globals: {
+    mediaDevices: webrtc.mediaDevices,
+    RTCPeerConnection: webrtc.RTCPeerConnection,
+  },
+  // Optional: adjust remote audio volume (0-10, default 10)
+  remoteAudioTrackVolume: 8,
+  // Optional: specify custom realtime endpoint
+  realtimeUrl: 'https://api.openai.com/v1/realtime/calls',
+  // Optional: audio constraints
+  audioConstraints: {
+    audio: {
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+    },
+    video: false,
+  },
+});
+```
+
+### Transport Options
+
+<ParamField path="globals" type="NavaiReactNativeWebRtcGlobals" required>
+  WebRTC runtime from `react-native-webrtc`:
+  ```typescript
+  {
+    mediaDevices: webrtc.mediaDevices,
+    RTCPeerConnection: webrtc.RTCPeerConnection,
+  }
+  ```
+</ParamField>
+
+<ParamField path="remoteAudioTrackVolume" type="number" default="10">
+  Volume for remote audio tracks (AI voice). Range: 0-10.
+</ParamField>
+
+<ParamField path="audioConstraints" type="object">
+  Media constraints for audio capture:
+  ```typescript
+  {
+    audio: {
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+    },
+    video: false,
+  }
+  ```
+</ParamField>
+
+<ParamField path="realtimeUrl" type="string" default="https://api.openai.com/v1/realtime/calls">
+  OpenAI Realtime API endpoint.
+</ParamField>
+
+<ParamField path="rtcConfiguration" type="object">
+  RTCPeerConnection configuration (STUN/TURN servers, etc.).
+</ParamField>
+
+<ParamField path="model" type="string" default="gpt-realtime">
+  Default model for realtime sessions.
+</ParamField>
+
+## Complete Expo Example
+
+Here's a full working Expo app with voice navigation:
+
+### Project Structure
+
+```
+your-expo-app/
+├── app.json
+├── App.tsx
+├── src/
+│   ├── ai/
+│   │   ├── routes.ts
+│   │   ├── generated-loaders.ts
+│   │   └── functions-modules/
+│   │       └── greeting.ts
+│   ├── hooks/
+│   │   └── useNavaiRuntime.ts
+│   └── components/
+│       └── VoiceControl.tsx
+└── package.json
+```
+
+### App.tsx
+
+```typescript
+import React from 'react';
+import { NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { View, Text, StyleSheet } from 'react-native';
+import { VoiceControl } from './src/components/VoiceControl';
+
+const Stack = createNativeStackNavigator();
+
+function HomeScreen() {
+  return (
+    <View style={styles.screen}>
+      <Text style={styles.title}>Home Screen</Text>
+      <Text style={styles.subtitle}>Try saying: "Go to profile"</Text>
+    </View>
+  );
+}
+
+function ProfileScreen() {
+  return (
+    <View style={styles.screen}>
+      <Text style={styles.title}>Profile Screen</Text>
+      <Text style={styles.subtitle}>Try saying: "Go to notifications"</Text>
+    </View>
+  );
+}
+
+function NotificationsScreen() {
+  return (
+    <View style={styles.screen}>
+      <Text style={styles.title}>Notifications</Text>
+      <Text style={styles.subtitle}>Try saying: "Go home"</Text>
+    </View>
+  );
+}
+
+export default function App() {
+  return (
+    <NavigationContainer>
+      <Stack.Navigator
+        screenOptions={{
+          headerRight: () => <VoiceControl />,
+        }}
+      >
+        <Stack.Screen name="Home" component={HomeScreen} />
+        <Stack.Screen name="Profile" component={ProfileScreen} />
+        <Stack.Screen name="Notifications" component={NotificationsScreen} />
+      </Stack.Navigator>
+    </NavigationContainer>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  title: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    marginBottom: 12,
+  },
+  subtitle: {
+    fontSize: 16,
+    color: '#666',
+    textAlign: 'center',
+  },
+});
+```
+
+### src/ai/routes.ts
+
+```typescript
+import type { NavaiRoute } from '@navai/voice-mobile';
+
+export const APP_ROUTES: NavaiRoute[] = [
+  {
+    name: 'home',
+    path: 'Home',
+    description: 'Main home screen',
+    synonyms: ['inicio', 'main'],
+  },
+  {
+    name: 'profile',
+    path: 'Profile',
+    description: 'User profile',
+    synonyms: ['perfil', 'account'],
+  },
+  {
+    name: 'notifications',
+    path: 'Notifications',
+    description: 'View notifications',
+    synonyms: ['notificaciones', 'alerts'],
+  },
+];
+```
+
+### src/ai/functions-modules/greeting.ts
+
+```typescript
+import type { NavaiFunctionDefinition } from '@navai/voice-mobile';
+import { Alert } from 'react-native';
+
+export const greeting: NavaiFunctionDefinition = {
+  name: 'greeting',
+  description: 'Display a friendly greeting to the user',
+  run: async (payload) => {
+    Alert.alert('Hello!', 'Voice navigation is working!');
+    return { ok: true, message: 'Greeting displayed' };
+  },
+};
+```
+
+### src/ai/generated-loaders.ts
+
+```typescript
+import type { NavaiFunctionModuleLoaders } from '@navai/voice-mobile';
+
+export const MODULE_LOADERS: NavaiFunctionModuleLoaders = {
+  'src/ai/functions-modules/greeting.ts': () =>
+    import('./functions-modules/greeting'),
+};
+```
+
+### src/hooks/useNavaiRuntime.ts
+
+```typescript
+import { useState, useEffect } from 'react';
+import {
+  resolveNavaiMobileApplicationRuntimeConfig,
+  type ResolveNavaiMobileApplicationRuntimeConfigResult,
+} from '@navai/voice-mobile';
+import { MODULE_LOADERS } from '../ai/generated-loaders';
+import { APP_ROUTES } from '../ai/routes';
+
+export function useNavaiRuntime() {
+  const [runtime, setRuntime] = useState<ResolveNavaiMobileApplicationRuntimeConfigResult | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    resolveNavaiMobileApplicationRuntimeConfig({
+      moduleLoaders: MODULE_LOADERS,
+      defaultRoutes: APP_ROUTES,
+      env: {
+        NAVAI_API_URL: 'http://localhost:3000',
+      },
+    })
+      .then((config) => {
+        if (!cancelled) {
+          setRuntime(config);
+          setLoading(false);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : String(err));
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return { runtime, loading, error };
+}
+```
+
+### src/components/VoiceControl.tsx
+
+```typescript
+import React from 'react';
+import { TouchableOpacity, Text, ActivityIndicator, StyleSheet } from 'react-native';
+import { useMobileVoiceAgent } from '@navai/voice-mobile';
+import { useNavigation } from '@react-navigation/native';
+import { useNavaiRuntime } from '../hooks/useNavaiRuntime';
+
+export function VoiceControl() {
+  const navigation = useNavigation();
+  const { runtime, loading: runtimeLoading, error: runtimeError } = useNavaiRuntime();
+
+  const { isConnecting, isConnected, start, stop } = useMobileVoiceAgent({
+    runtime,
+    runtimeLoading,
+    runtimeError,
+    navigate: (path) => navigation.navigate(path as never),
+  });
+
+  const handlePress = async () => {
+    if (isConnected) {
+      await stop();
+    } else {
+      await start();
+    }
+  };
+
+  if (runtimeLoading) {
+    return <ActivityIndicator style={styles.loader} />;
+  }
+
+  return (
+    <TouchableOpacity
+      style={[styles.button, isConnected && styles.buttonActive]}
+      onPress={handlePress}
+      disabled={isConnecting}
+    >
+      {isConnecting ? (
+        <ActivityIndicator size="small" color="#fff" />
+      ) : (
+        <Text style={styles.buttonText}>{isConnected ? '🎤' : '🎙️'}</Text>
+      )}
+    </TouchableOpacity>
+  );
+}
+
+const styles = StyleSheet.create({
+  loader: {
+    marginRight: 16,
+  },
+  button: {
+    marginRight: 16,
+    backgroundColor: '#007AFF',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  buttonActive: {
+    backgroundColor: '#34C759',
+  },
+  buttonText: {
+    fontSize: 20,
+  },
+});
+```
+
+## Running the Development Build
+
+<Steps>
+  <Step title="Start Metro">
+    ```bash
+    npx expo start --dev-client
+    ```
+  </Step>
+
+  <Step title="Launch development build">
+    - Press `i` for iOS Simulator
+    - Press `a` for Android Emulator
+    - Scan QR code on physical device with the development build installed
+  </Step>
+
+  <Step title="Test voice navigation">
+    - Tap the microphone button in the header
+    - Grant microphone permission when prompted
+    - Say "Go to profile" or "Open notifications"
+  </Step>
+</Steps>
+
+## Troubleshooting
+
+### WebRTC Module Not Found
+
+```
+Error: Unable to resolve module react-native-webrtc
+```
+
+**Solution**: Create a development build. WebRTC is not available in Expo Go.
+
+```bash
+npx expo run:ios
+# or
+npx expo run:android
+```
+
+### Microphone Permission Denied
+
+**Solution**: Check that permissions are configured in `app.json` and rebuild:
+
+```bash
+rm -rf ios android
+npx expo prebuild
+npx expo run:ios
+```
+
+### Connection Failed
+
+**Solution**: Ensure your backend is accessible from the device:
+
+- iOS Simulator: Use `http://localhost:3000`
+- Android Emulator: Use `http://10.0.2.2:3000`
+- Physical Device: Use your computer's network IP (e.g., `http://192.168.1.100:3000`)
+
+### Audio Not Working
+
+Add background audio mode to iOS configuration in `app.json`:
+
+```json
+{
+  "expo": {
+    "ios": {
+      "infoPlist": {
+        "UIBackgroundModes": ["audio"]
+      }
+    }
+  }
+}
+```
+
+## Production Builds
+
+For production builds with EAS:
+
+```bash
+# Preview build
+eas build --profile preview --platform all
+
+# Production build
+eas build --profile production --platform all
+```
+
+Update `eas.json` to include proper configuration:
+
+```json
+{
+  "build": {
+    "production": {
+      "env": {
+        "NAVAI_API_URL": "https://api.yourapp.com"
+      }
+    }
+  }
+}
+```
+
+<Note>
+  Remember to update the backend URL for production environments.
+</Note>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="React Native Guide" icon="mobile" href="/mobile/react-native">
+    Full React Native integration guide
+  </Card>
+  <Card title="WebRTC Transport" icon="signal" href="/mobile/webrtc-transport">
+    Deep dive into WebRTC configuration
+  </Card>
+  <Card title="Functions" icon="function" href="/concepts/function-execution">
+    Create custom voice functions
+  </Card>
+  <Card title="Backend Setup" icon="server" href="/backend/overview">
+    Configure backend integration
+  </Card>
+</CardGroup>

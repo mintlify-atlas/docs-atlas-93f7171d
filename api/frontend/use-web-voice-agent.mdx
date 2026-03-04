@@ -1,0 +1,223 @@
+---
+title: "useWebVoiceAgent"
+description: "React hook for integrating NAVAI voice agent into web applications"
+---
+
+## Overview
+
+The `useWebVoiceAgent` hook provides a complete React integration for NAVAI voice agents. It manages the entire lifecycle of voice agent connections, including initialization, backend communication, function loading, and session management.
+
+## Import
+
+```typescript
+import { useWebVoiceAgent } from '@navai/voice-frontend';
+```
+
+## Signature
+
+```typescript
+function useWebVoiceAgent(
+  options: UseWebVoiceAgentOptions
+): UseWebVoiceAgentResult
+```
+
+## Parameters
+
+<ParamField path="options" type="UseWebVoiceAgentOptions" required>
+  Configuration options for the voice agent hook.
+
+  <Expandable title="properties">
+    <ParamField path="navigate" type="(path: string) => void" required>
+      Navigation function to handle route changes. Typically from your router (e.g., React Router's `navigate` function).
+    </ParamField>
+
+    <ParamField path="moduleLoaders" type="NavaiFunctionModuleLoaders" required>
+      Object mapping function module paths to dynamic import loaders.
+      
+      ```typescript
+      {
+        './functions/getUserProfile.ts': () => import('./functions/getUserProfile'),
+        './functions/sendMessage.ts': () => import('./functions/sendMessage')
+      }
+      ```
+    </ParamField>
+
+    <ParamField path="defaultRoutes" type="NavaiRoute[]" required>
+      Array of route definitions that the voice agent can navigate to.
+      
+      ```typescript
+      [
+        {
+          name: 'profile',
+          path: '/profile',
+          description: 'User profile page',
+          synonyms: ['perfil', 'my account']
+        }
+      ]
+      ```
+    </ParamField>
+
+    <ParamField path="env" type="Record<string, string | undefined>">
+      Environment variables for configuration. Can include `NAVAI_API_URL` to override the default backend URL.
+    </ParamField>
+
+    <ParamField path="apiBaseUrl" type="string">
+      Base URL for the NAVAI backend API. Defaults to `http://localhost:3000`.
+    </ParamField>
+
+    <ParamField path="routesFile" type="string">
+      Path to a custom routes configuration file.
+    </ParamField>
+
+    <ParamField path="functionsFolders" type="string">
+      Comma-separated list of folders containing function modules.
+    </ParamField>
+
+    <ParamField path="modelOverride" type="string">
+      Override the default OpenAI model for the voice agent (e.g., `gpt-4o-realtime-preview`).
+    </ParamField>
+
+    <ParamField path="defaultRoutesFile" type="string">
+      Path to the default routes configuration file.
+    </ParamField>
+
+    <ParamField path="defaultFunctionsFolder" type="string">
+      Path to the default functions folder.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+## Return Value
+
+<ResponseField name="result" type="UseWebVoiceAgentResult">
+  An object containing the voice agent state and control methods.
+
+  <Expandable title="properties">
+    <ResponseField name="status" type="'idle' | 'connecting' | 'connected' | 'error'">
+      Current connection status of the voice agent.
+      - `idle`: Not connected
+      - `connecting`: Establishing connection
+      - `connected`: Active voice session
+      - `error`: Connection or runtime error occurred
+    </ResponseField>
+
+    <ResponseField name="error" type="string | null">
+      Error message if status is `error`, otherwise `null`.
+    </ResponseField>
+
+    <ResponseField name="isConnecting" type="boolean">
+      Convenience flag indicating if status is `connecting`.
+    </ResponseField>
+
+    <ResponseField name="isConnected" type="boolean">
+      Convenience flag indicating if status is `connected`.
+    </ResponseField>
+
+    <ResponseField name="start" type="() => Promise<void>">
+      Async function to initialize and start the voice agent session.
+      
+      This function:
+      1. Resolves runtime configuration
+      2. Creates a backend client secret
+      3. Loads backend and frontend functions
+      4. Builds the agent with tools
+      5. Establishes a realtime connection
+      
+      Throws errors that are caught and stored in the `error` field.
+    </ResponseField>
+
+    <ResponseField name="stop" type="() => void">
+      Function to disconnect and cleanup the voice agent session.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+## Example Usage
+
+```tsx
+import { useWebVoiceAgent } from '@navai/voice-frontend';
+import { useNavigate } from 'react-router-dom';
+
+function VoiceAssistant() {
+  const navigate = useNavigate();
+  
+  const voiceAgent = useWebVoiceAgent({
+    navigate,
+    moduleLoaders: {
+      './functions/getProfile.ts': () => import('./functions/getProfile'),
+      './functions/sendMessage.ts': () => import('./functions/sendMessage')
+    },
+    defaultRoutes: [
+      {
+        name: 'home',
+        path: '/',
+        description: 'Home page'
+      },
+      {
+        name: 'profile',
+        path: '/profile',
+        description: 'User profile page',
+        synonyms: ['perfil', 'account']
+      },
+      {
+        name: 'settings',
+        path: '/settings',
+        description: 'Application settings',
+        synonyms: ['config', 'preferences']
+      }
+    ],
+    apiBaseUrl: 'https://api.myapp.com',
+    modelOverride: 'gpt-4o-realtime-preview'
+  });
+
+  return (
+    <div>
+      <h2>Voice Assistant</h2>
+      <p>Status: {voiceAgent.status}</p>
+      
+      {voiceAgent.error && (
+        <div className="error">
+          Error: {voiceAgent.error}
+        </div>
+      )}
+      
+      {voiceAgent.isConnected ? (
+        <button onClick={voiceAgent.stop}>
+          Stop Voice Agent
+        </button>
+      ) : (
+        <button 
+          onClick={voiceAgent.start}
+          disabled={voiceAgent.isConnecting}
+        >
+          {voiceAgent.isConnecting ? 'Connecting...' : 'Start Voice Agent'}
+        </button>
+      )}
+    </div>
+  );
+}
+```
+
+## Lifecycle
+
+1. **Initialization**: Hook sets up memoized backend client and runtime config promise
+2. **Start**: Call `start()` to begin connection sequence
+3. **Connecting**: Backend secret created, functions loaded, agent built
+4. **Connected**: Realtime session established with OpenAI
+5. **Stop**: Call `stop()` to gracefully close the session
+6. **Cleanup**: Hook automatically calls `stop()` on unmount
+
+## Error Handling
+
+```tsx
+const voiceAgent = useWebVoiceAgent(options);
+
+if (voiceAgent.status === 'error') {
+  console.error('Voice agent error:', voiceAgent.error);
+  // Handle error - show UI message, retry, etc.
+}
+```
+
+## Source Reference
+
+Defined in: `packages/voice-frontend/src/useWebVoiceAgent.ts:52`

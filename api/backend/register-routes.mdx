@@ -1,0 +1,208 @@
+---
+title: "registerNavaiExpressRoutes"
+description: "Register NAVAI voice backend routes with an Express application"
+---
+
+## Overview
+
+The `registerNavaiExpressRoutes` function registers all necessary NAVAI voice backend routes to an Express application. This includes the client secret endpoint for OpenAI Realtime API authentication and optional function execution routes.
+
+## Function Signature
+
+```typescript
+function registerNavaiExpressRoutes(
+  app: Express,
+  options?: RegisterNavaiExpressRoutesOptions
+): void
+```
+
+## Parameters
+
+<ParamField path="app" type="Express" required>
+  The Express application instance to register routes with.
+</ParamField>
+
+<ParamField path="options" type="RegisterNavaiExpressRoutesOptions">
+  Configuration options for route registration.
+  
+  <Expandable title="RegisterNavaiExpressRoutesOptions properties">
+    <ParamField path="env" type="Record<string, string | undefined>">
+      Environment variables. Defaults to `process.env`.
+    </ParamField>
+
+    <ParamField path="backendOptions" type="NavaiVoiceBackendOptions">
+      Backend configuration options. If not provided, options are derived from environment variables.
+    </ParamField>
+
+    <ParamField path="includeFunctionsRoutes" type="boolean" default="true">
+      Whether to include function list and execution routes. Set to `false` to only register the client secret endpoint.
+    </ParamField>
+
+    <ParamField path="clientSecretPath" type="string" default="/navai/realtime/client-secret">
+      Path for the client secret endpoint.
+    </ParamField>
+
+    <ParamField path="functionsListPath" type="string" default="/navai/functions">
+      Path for the functions list endpoint (GET).
+    </ParamField>
+
+    <ParamField path="functionsExecutePath" type="string" default="/navai/functions/execute">
+      Path for the function execution endpoint (POST).
+    </ParamField>
+
+    <ParamField path="functionsBaseDir" type="string">
+      Base directory for scanning function modules. Defaults to `process.cwd()`.
+    </ParamField>
+
+    <ParamField path="functionsFolders" type="string">
+      Comma-separated list of folder patterns to scan for function modules. Can use glob patterns.
+    </ParamField>
+
+    <ParamField path="includeExtensions" type="string[]" default='["ts", "js", "mjs", "cjs", "mts", "cts"]'>
+      File extensions to include when scanning for function modules.
+    </ParamField>
+
+    <ParamField path="exclude" type="string[]" default='["**/node_modules/**", "**/dist/**", "**/.*/**"]'>
+      Glob patterns to exclude when scanning for function modules.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+## Routes Created
+
+This function registers the following routes:
+
+### 1. Client Secret Endpoint
+
+**POST** `{clientSecretPath}` (default: `/navai/realtime/client-secret`)
+
+Creates an OpenAI Realtime API client secret for frontend authentication.
+
+**Request Body:**
+```typescript
+{
+  model?: string;
+  voice?: string;
+  instructions?: string;
+  language?: string;
+  voiceAccent?: string;
+  voiceTone?: string;
+  apiKey?: string;
+}
+```
+
+**Response:**
+```typescript
+{
+  value: string;
+  expires_at: number;
+}
+```
+
+### 2. Functions List Endpoint
+
+**GET** `{functionsListPath}` (default: `/navai/functions`)
+
+Returns all available functions in the registry.
+
+**Response:**
+```typescript
+{
+  items: Array<{
+    name: string;
+    description: string;
+    source: string;
+  }>;
+  warnings: string[];
+}
+```
+
+### 3. Function Execution Endpoint
+
+**POST** `{functionsExecutePath}` (default: `/navai/functions/execute`)
+
+Executes a registered function by name.
+
+**Request Body:**
+```typescript
+{
+  function_name: string;
+  payload?: Record<string, unknown>;
+}
+```
+
+**Response:**
+```typescript
+{
+  ok: true;
+  function_name: string;
+  source: string;
+  result: unknown;
+}
+```
+
+## Example Usage
+
+<CodeGroup>
+
+```typescript Basic Setup
+import express from 'express';
+import { registerNavaiExpressRoutes } from '@navai/voice-backend';
+
+const app = express();
+app.use(express.json());
+
+registerNavaiExpressRoutes(app);
+
+app.listen(3000, () => {
+  console.log('NAVAI backend running on port 3000');
+});
+```
+
+```typescript Custom Configuration
+import express from 'express';
+import { registerNavaiExpressRoutes } from '@navai/voice-backend';
+
+const app = express();
+app.use(express.json());
+
+registerNavaiExpressRoutes(app, {
+  backendOptions: {
+    openaiApiKey: process.env.OPENAI_API_KEY,
+    defaultModel: 'gpt-realtime',
+    defaultVoice: 'marin',
+    defaultInstructions: 'You are a helpful AI assistant.',
+    clientSecretTtlSeconds: 600
+  },
+  includeFunctionsRoutes: true,
+  functionsFolders: 'src/ai/functions-modules,src/tools',
+  functionsBaseDir: process.cwd()
+});
+
+app.listen(3000);
+```
+
+```typescript Without Functions
+import express from 'express';
+import { registerNavaiExpressRoutes } from '@navai/voice-backend';
+
+const app = express();
+app.use(express.json());
+
+// Only register client secret endpoint
+registerNavaiExpressRoutes(app, {
+  includeFunctionsRoutes: false
+});
+
+app.listen(3000);
+```
+
+</CodeGroup>
+
+<Note>
+  The function automatically loads backend options from environment variables if `backendOptions` is not provided. See [createRealtimeClientSecret](/api/backend/create-client-secret) for environment variable details.
+</Note>
+
+## Source Reference
+
+Defined in: `packages/voice-backend/src/index.ts:253`

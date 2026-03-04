@@ -1,0 +1,229 @@
+---
+title: "resolveNavaiBackendRuntimeConfig"
+description: "Resolve runtime configuration and scan for NAVAI function modules"
+---
+
+## Overview
+
+The `resolveNavaiBackendRuntimeConfig` function scans your project directory for function modules and creates a runtime configuration with module loaders. It handles file system scanning, pattern matching, and exclusions to automatically discover callable function modules.
+
+## Function Signature
+
+```typescript
+async function resolveNavaiBackendRuntimeConfig(
+  options?: ResolveNavaiBackendRuntimeConfigOptions
+): Promise<ResolveNavaiBackendRuntimeConfigResult>
+```
+
+## Parameters
+
+<ParamField path="options" type="ResolveNavaiBackendRuntimeConfigOptions">
+  Configuration options for runtime resolution.
+  
+  <Expandable title="ResolveNavaiBackendRuntimeConfigOptions properties">
+    <ParamField path="env" type="Record<string, string | undefined>">
+      Environment variables to read configuration from. Defaults to `process.env`.
+    </ParamField>
+
+    <ParamField path="baseDir" type="string">
+      Base directory to scan for function modules. Defaults to `process.cwd()`.
+    </ParamField>
+
+    <ParamField path="functionsFolders" type="string">
+      Comma-separated list of folder patterns to scan. Supports:
+      - Exact paths: `src/ai/functions-modules`
+      - Wildcards: `src/*/functions`
+      - Recursive: `src/ai/...` (matches all subdirectories)
+      
+      Falls back to `NAVAI_FUNCTIONS_FOLDERS` environment variable or default.
+    </ParamField>
+
+    <ParamField path="defaultFunctionsFolder" type="string" default="src/ai/functions-modules">
+      Default folder to scan when no patterns are configured.
+    </ParamField>
+
+    <ParamField path="includeExtensions" type="string[]" default='["ts", "js", "mjs", "cjs", "mts", "cts"]'>
+      File extensions to include in the scan. Leading dots are optional.
+    </ParamField>
+
+    <ParamField path="exclude" type="string[]" default='["**/node_modules/**", "**/dist/**", "**/.*/**"]'>
+      Glob patterns for files/directories to exclude from scanning.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+## Return Type
+
+<ResponseField name="ResolveNavaiBackendRuntimeConfigResult" type="object">
+  The resolved runtime configuration.
+  
+  <Expandable title="Result properties">
+    <ResponseField name="functionModuleLoaders" type="NavaiFunctionModuleLoaders" required>
+      A record mapping module paths to their dynamic import loaders.
+      
+      ```typescript
+      type NavaiFunctionModuleLoaders = Record<string, () => Promise<unknown>>;
+      ```
+    </ResponseField>
+
+    <ResponseField name="warnings" type="string[]" required>
+      Array of warning messages generated during configuration resolution:
+      - No modules matched the configured patterns
+      - Fallback to default folder occurred
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+## Pattern Matching
+
+The `functionsFolders` parameter supports multiple pattern types:
+
+### 1. Exact Directory Match
+
+```typescript
+functionsFolders: 'src/ai/functions-modules'
+```
+
+Matches all files in `src/ai/functions-modules/` and subdirectories.
+
+### 2. Recursive Wildcard
+
+```typescript
+functionsFolders: 'src/ai/...'
+```
+
+Matches all files in `src/ai/` and all nested subdirectories.
+
+### 3. Glob Patterns
+
+```typescript
+functionsFolders: 'src/*/functions'
+```
+
+Matches:
+- `src/user/functions/`
+- `src/admin/functions/`
+- `src/api/functions/`
+
+### 4. Multiple Patterns
+
+```typescript
+functionsFolders: 'src/ai/functions,src/tools,lib/functions'
+```
+
+Matches files in any of the specified directories.
+
+## Example Usage
+
+<CodeGroup>
+
+```typescript Basic Usage
+import { resolveNavaiBackendRuntimeConfig } from '@navai/voice-backend';
+
+const config = await resolveNavaiBackendRuntimeConfig();
+
+console.log('Found modules:', Object.keys(config.functionModuleLoaders));
+console.log('Warnings:', config.warnings);
+```
+
+```typescript Custom Configuration
+import { resolveNavaiBackendRuntimeConfig } from '@navai/voice-backend';
+
+const config = await resolveNavaiBackendRuntimeConfig({
+  baseDir: '/path/to/project',
+  functionsFolders: 'src/ai/functions-modules,src/tools',
+  includeExtensions: ['ts', 'js'],
+  exclude: [
+    '**/node_modules/**',
+    '**/dist/**',
+    '**/*.test.ts',
+    '**/*.spec.ts'
+  ]
+});
+```
+
+```typescript With Recursive Pattern
+import { resolveNavaiBackendRuntimeConfig } from '@navai/voice-backend';
+
+// Scan all subdirectories under src/ai/
+const config = await resolveNavaiBackendRuntimeConfig({
+  functionsFolders: 'src/ai/...'
+});
+```
+
+```typescript Environment-Based
+import { resolveNavaiBackendRuntimeConfig } from '@navai/voice-backend';
+
+// Set in .env:
+// NAVAI_FUNCTIONS_FOLDERS=src/ai/functions,src/tools
+// NAVAI_FUNCTIONS_BASE_DIR=/app
+
+const config = await resolveNavaiBackendRuntimeConfig({
+  env: process.env
+});
+```
+
+```typescript With loadNavaiFunctions
+import { 
+  resolveNavaiBackendRuntimeConfig,
+  loadNavaiFunctions 
+} from '@navai/voice-backend';
+
+// 1. Resolve configuration and scan for modules
+const config = await resolveNavaiBackendRuntimeConfig({
+  functionsFolders: 'src/ai/functions-modules'
+});
+
+// 2. Load all discovered modules into registry
+const registry = await loadNavaiFunctions(
+  config.functionModuleLoaders
+);
+
+// 3. Use the registry
+const allWarnings = [...config.warnings, ...registry.warnings];
+console.log('Loaded', registry.ordered.length, 'functions');
+if (allWarnings.length > 0) {
+  console.warn('Warnings:', allWarnings);
+}
+```
+
+</CodeGroup>
+
+## Environment Variables
+
+The following environment variables are read when `env` is provided:
+
+- `NAVAI_FUNCTIONS_FOLDERS` - Comma-separated folder patterns to scan
+- `NAVAI_FUNCTIONS_BASE_DIR` - Base directory for scanning (overrides `baseDir` option)
+
+## File Scanning Rules
+
+1. **Automatic normalization**: All paths are normalized (backslashes → forward slashes)
+2. **Relative path resolution**: Paths starting with `./` or `../` are resolved
+3. **Declaration files**: TypeScript `.d.ts` files are automatically excluded
+4. **Extension matching**: Case-insensitive extension matching
+5. **Exclude patterns**: Applied before include patterns
+6. **Sorting**: Results are sorted alphabetically by path
+
+## Default Behavior
+
+If no patterns match any modules:
+
+1. A warning is emitted
+2. The function falls back to `defaultFunctionsFolder`
+3. If the fallback also matches nothing, returns empty loaders
+
+<Note>
+  The function does not throw errors when no modules are found. Always check the `warnings` array and the size of `functionModuleLoaders` to detect misconfiguration.
+</Note>
+
+## Performance Considerations
+
+- File system scanning is performed only once
+- Module imports are lazy (not executed until loader is called)
+- Exclude patterns prevent scanning large directories like `node_modules`
+- Use specific patterns to limit the scan scope
+
+## Source Reference
+
+Defined in: `packages/voice-backend/src/runtime.ts:35`

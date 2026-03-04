@@ -1,0 +1,464 @@
+---
+title: "Debugging"
+description: "Troubleshoot common issues with NAVAI voice integration, WebRTC, and function execution"
+---
+
+This guide helps you debug common issues when working with NAVAI voice-first navigation.
+
+## Console Logging
+
+Enable detailed logging to diagnose issues:
+
+### Backend Logging
+
+Add logging to your Express server:
+
+```typescript server.ts
+import express from "express";
+import { registerNavaiExpressRoutes } from "@navai/voice-backend";
+
+const app = express();
+
+// Log all requests
+app.use((req, res, next) => {
+  console.log(`[${new Date().toISOString()}] ${req.method} ${req.path}`);
+  next();
+});
+
+app.use(express.json());
+
+registerNavaiExpressRoutes(app);
+
+// Error logging middleware
+app.use((err, req, res, next) => {
+  console.error('Error:', err);
+  res.status(500).json({ error: err.message });
+});
+```
+
+### Frontend Logging
+
+Monitor agent state and events:
+
+```typescript
+import { useWebVoiceAgent } from "@navai/voice-frontend";
+
+const agent = useWebVoiceAgent({
+  navigate,
+  moduleLoaders: NAVAI_WEB_MODULE_LOADERS,
+  defaultRoutes: NAVAI_ROUTE_ITEMS,
+  env: import.meta.env
+});
+
+// Log state changes
+React.useEffect(() => {
+  console.log('Agent status:', agent.status);
+  console.log('Is connected:', agent.isConnected);
+  console.log('Is connecting:', agent.isConnecting);
+  if (agent.error) {
+    console.error('Agent error:', agent.error);
+  }
+}, [agent.status, agent.isConnected, agent.isConnecting, agent.error]);
+```
+
+## Network Debugging
+
+### Check Backend Endpoints
+
+<Steps>
+  <Step title="Verify health endpoint">
+    ```bash
+    curl http://localhost:3000/health
+    ```
+    
+    Expected response:
+    ```json
+    {"ok": true}
+    ```
+  </Step>
+  
+  <Step title="Test client secret endpoint">
+    ```bash
+    curl -X POST http://localhost:3000/navai/realtime/client-secret \
+      -H "Content-Type: application/json" \
+      -d '{}'
+    ```
+    
+    Expected response:
+    ```json
+    {
+      "value": "rcs_...",
+      "expires_at": 1234567890
+    }
+    ```
+  </Step>
+  
+  <Step title="List available functions">
+    ```bash
+    curl http://localhost:3000/navai/functions
+    ```
+    
+    Expected response:
+    ```json
+    {
+      "items": [
+        {"name": "function_name", "description": "...", "source": "..."}
+      ],
+      "warnings": []
+    }
+    ```
+  </Step>
+</Steps>
+
+### CORS Issues
+
+<Warning>
+CORS errors prevent the frontend from communicating with the backend.
+</Warning>
+
+Fix CORS configuration:
+
+```typescript server.ts
+import cors from "cors";
+
+// Configure CORS properly
+const corsOrigin = process.env.NAVAI_CORS_ORIGIN?.split(",").map((s) => s.trim()) ?? "*";
+app.use(cors({ origin: corsOrigin }));
+```
+
+```env .env
+NAVAI_CORS_ORIGIN=http://localhost:5173,http://localhost:3000
+```
+
+### Check Network in DevTools
+
+1. Open browser DevTools (F12)
+2. Go to Network tab
+3. Filter by "navai"
+4. Look for failed requests
+5. Check request/response details
+
+## WebRTC Issues
+
+### Common WebRTC Errors
+
+<AccordionGroup>
+  <Accordion title="WebRTC native module not found (Mobile)">
+    **Cause**: Opening app in Expo Go instead of development build.
+    
+    **Solution**:
+    ```bash
+    # Install development build
+    npm run android --workspace @navai/playground-mobile -- --device
+    
+    # Start Metro with dev client
+    npm run dev --workspace @navai/playground-mobile -- --dev-client
+    
+    # Open the installed app (NOT Expo Go)
+    ```
+  </Accordion>
+  
+  <Accordion title="Microphone permission denied">
+    **Cause**: User denied microphone access or permission not requested.
+    
+    **Solution for Web**:
+    - Check browser console for permission errors
+    - Ensure HTTPS is used in production
+    - Clear browser permissions and try again
+    
+    **Solution for Mobile**:
+    - Verify `RECORD_AUDIO` permission in `app.json`
+    - Check device Settings > Apps > Your App > Permissions
+    - Reinstall the app to trigger permission prompt
+  </Accordion>
+  
+  <Accordion title="api_version_mismatch error">
+    **Symptom**: `Realtime WebRTC negotiation failed (400)` - "You cannot start a Realtime beta session with a GA client secret"
+    
+    **Cause**: Mixing beta/GA endpoints during WebRTC negotiation.
+    
+    **Solution**:
+    - Use GA endpoint: `https://api.openai.com/v1/realtime/calls`
+    - Remove `openai-beta: realtime=v1` header if present
+    - Reinstall app after updating transport configuration
+  </Accordion>
+  
+  <Accordion title="Network thread crash (Android)">
+    **Symptom**: App crashes with `Fatal signal 6 (SIGABRT)` in `org.webrtc.NetworkMonitor`
+    
+    **Cause**: Missing network/audio permissions for WebRTC.
+    
+    **Solution in app.json**:
+    ```json
+    {
+      "expo": {
+        "android": {
+          "permissions": [
+            "INTERNET",
+            "ACCESS_NETWORK_STATE",
+            "ACCESS_WIFI_STATE",
+            "MODIFY_AUDIO_SETTINGS",
+            "RECORD_AUDIO"
+          ]
+        }
+      }
+    }
+    ```
+    
+    Then rebuild and reinstall the app.
+  </Accordion>
+</AccordionGroup>
+
+### Mobile WebRTC Debugging
+
+<Steps>
+  <Step title="Check Android logcat">
+    ```bash
+    adb logcat | grep -i "webrtc\|navai\|audio"
+    ```
+  </Step>
+  
+  <Step title="Verify backend reachability">
+    From mobile device, test endpoints:
+    ```bash
+    # For Android emulator
+    curl http://10.0.2.2:3000/health
+    
+    # For physical device (use your LAN IP)
+    curl http://192.168.1.100:3000/health
+    ```
+  </Step>
+  
+  <Step title="Check environment variables">
+    Verify mobile `.env` configuration:
+    ```env
+    # Android emulator
+    NAVAI_API_URL=http://10.0.2.2:3000
+    
+    # Physical device
+    NAVAI_API_URL=http://192.168.1.100:3000
+    ```
+  </Step>
+</Steps>
+
+## Function Execution Debugging
+
+### Functions Not Loading
+
+<Warning>
+If your functions aren't available, check the function folder configuration.
+</Warning>
+
+<Steps>
+  <Step title="Verify NAVAI_FUNCTIONS_FOLDERS">
+    ```env .env
+    NAVAI_FUNCTIONS_FOLDERS=src/ai/...
+    ```
+    
+    Common patterns:
+    - `src/ai/...` - All files in src/ai recursively
+    - `src/ai/functions-modules` - Specific folder
+    - `src/ai/*.ts,src/utils/*.ts` - Multiple patterns
+  </Step>
+  
+  <Step title="Check function exports">
+    Ensure your function modules export correctly:
+    
+    ```typescript src/ai/example.ts
+    export const name = "example_function";
+    export const description = "Example function";
+    
+    export async function run(payload: any) {
+      console.log('Function executed:', payload);
+      return { success: true };
+    }
+    ```
+  </Step>
+  
+  <Step title="Check warnings">
+    Query the functions endpoint to see warnings:
+    ```bash
+    curl http://localhost:3000/navai/functions
+    ```
+    
+    Look at the `warnings` array for module loading issues.
+  </Step>
+</Steps>
+
+### Backend vs Frontend Functions
+
+Understand where functions execute:
+
+```typescript
+// Backend function (packages/voice-backend/src/functions)
+// - Has access to server resources
+// - Can access databases, file system, etc.
+// - Executed on server via /navai/functions/execute
+
+// Frontend function (packages/voice-frontend/src/functions)
+// - Runs in browser/mobile app
+// - Has access to navigation, local state, etc.
+// - Executed directly in the client
+```
+
+### Function Not Executing
+
+<AccordionGroup>
+  <Accordion title="Check function name conflicts">
+    Function names must be unique. Reserved names:
+    - `navigate_to`
+    - `execute_app_function`
+    
+    Invalid characters in names will cause functions to only be available via `execute_app_function`.
+  </Accordion>
+  
+  <Accordion title="Verify payload format">
+    Functions receive payload in specific format:
+    
+    ```typescript
+    // For regular functions
+    { args: [arg1, arg2, arg3] }
+    
+    // For class methods
+    { 
+      constructorArgs: [arg1],
+      methodArgs: [arg2, arg3]
+    }
+    ```
+  </Accordion>
+  
+  <Accordion title="Check error responses">
+    Look for execution errors:
+    ```typescript
+    const result = await fetch('/navai/functions/execute', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        function_name: 'my_function',
+        payload: { args: ['test'] }
+      })
+    });
+    
+    const data = await result.json();
+    console.log('Execution result:', data);
+    // Check for: ok: false, error, details
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Environment Variable Issues
+
+### Variables Not Loading (Web)
+
+<Warning>
+In Vite, environment variables must be prefixed with `VITE_` to be exposed to the client. However, NAVAI uses `NAVAI_` prefix.
+</Warning>
+
+Solution: NAVAI handles this internally. Use `NAVAI_` prefix:
+
+```env .env
+NAVAI_API_URL=http://localhost:3000
+NAVAI_FUNCTIONS_FOLDERS=src/ai/functions-modules
+NAVAI_ROUTES_FILE=src/ai/routes.ts
+```
+
+### Variables Not Loading (Mobile)
+
+<Warning>
+Expo doesn't support `import.meta.env`. Variables must be loaded through `app.config.js` and `expo-constants`.
+</Warning>
+
+<Steps>
+  <Step title="Create .env file">
+    ```env apps/playground-mobile/.env
+    NAVAI_API_URL=http://10.0.2.2:3000
+    NAVAI_FUNCTIONS_FOLDERS=src/ai/functions-modules
+    ```
+  </Step>
+  
+  <Step title="Verify app.config.js exists">
+    ```javascript app.config.js
+    module.exports = ({ config }) => ({
+      ...config,
+      extra: {
+        NAVAI_API_URL: process.env.NAVAI_API_URL,
+        // other variables...
+      }
+    });
+    ```
+  </Step>
+  
+  <Step title="Restart Metro">
+    Changes to `.env` require Metro restart:
+    ```bash
+    # Stop Metro (Ctrl+C)
+    # Start again
+    npm run dev --workspace @navai/playground-mobile
+    ```
+  </Step>
+</Steps>
+
+### Generate Module Loaders
+
+<Warning>
+Forgetting to generate module loaders causes "No generated module loaders were found" error.
+</Warning>
+
+Solution:
+
+```bash
+# For web
+npm run generate:ai-modules --workspace @navai/playground-web
+
+# For mobile
+npm run generate:ai-modules --workspace @navai/playground-mobile
+```
+
+## Common Error Messages
+
+| Error | Cause | Solution |
+|-------|-------|----------|
+| `Missing openaiApiKey` | No API key configured | Set `OPENAI_API_KEY` in `.env` |
+| `OpenAI client_secrets failed (401)` | Invalid API key | Verify your OpenAI API key |
+| `Unknown or disallowed function` | Function not in registry | Check `NAVAI_FUNCTIONS_FOLDERS` |
+| `Unknown or disallowed route` | Route not in routes file | Verify `NAVAI_ROUTES_FILE` |
+| `Invalid client-secret response` | Backend not responding | Check backend is running |
+| `Failed to load backend functions` | Network or CORS issue | Verify CORS and network |
+
+## Debugging Checklist
+
+When encountering issues, check:
+
+- [ ] Backend is running on correct port
+- [ ] Environment variables are loaded
+- [ ] CORS is configured properly
+- [ ] OpenAI API key is valid
+- [ ] Functions folder path is correct
+- [ ] Routes file exists and is exported
+- [ ] Module loaders are generated
+- [ ] Permissions are granted (mobile)
+- [ ] Network connectivity (mobile)
+- [ ] Browser console for errors (web)
+- [ ] Logcat for errors (mobile)
+
+## Getting More Help
+
+<CardGroup cols={2}>
+  <Card title="Troubleshooting (Mobile)" icon="mobile" href="https://github.com/navai-io/navai">
+    See mobile-specific troubleshooting guide
+  </Card>
+  
+  <Card title="Report Issues" icon="github" href="https://github.com/navai-io/navai/issues">
+    Report bugs and request features
+  </Card>
+</CardGroup>
+
+<Tip>
+Enable verbose logging in both backend and frontend during development to catch issues early.
+</Tip>
+
+## Next Steps
+
+<Card title="Deployment" icon="rocket" href="/guides/deployment">
+  Learn how to deploy NAVAI to production
+</Card>

@@ -1,0 +1,379 @@
+---
+title: createReactNativeWebRtcTransport
+description: Create a WebRTC transport layer for OpenAI Realtime API in React Native applications
+---
+
+## Overview
+
+The `createReactNativeWebRtcTransport` function creates a WebRTC transport that connects to the OpenAI Realtime API using the react-native-webrtc library. It handles peer connection, data channels, audio streaming, and real-time event communication.
+
+## Usage
+
+```typescript
+import { createReactNativeWebRtcTransport } from '@navai/voice-mobile';
+import { mediaDevices, RTCPeerConnection } from 'react-native-webrtc';
+
+const transport = createReactNativeWebRtcTransport({
+  globals: {
+    mediaDevices,
+    RTCPeerConnection
+  },
+  model: 'gpt-4o-realtime-preview',
+  remoteAudioTrackVolume: 10
+});
+
+// Connect to realtime API
+await transport.connect({
+  clientSecret: 'secret_abc123',
+  onEvent: (event) => console.log('Realtime event:', event),
+  onError: (error) => console.error('Transport error:', error)
+});
+
+// Send events
+await transport.sendEvent({
+  type: 'session.update',
+  session: { instructions: 'You are a helpful assistant.' }
+});
+
+// Disconnect
+await transport.disconnect();
+```
+
+## Options
+
+<ParamField path="globals" type="NavaiReactNativeWebRtcGlobals" required>
+  React Native WebRTC globals required for WebRTC functionality.
+  
+  ```typescript
+  import { mediaDevices, RTCPeerConnection } from 'react-native-webrtc';
+  
+  globals: {
+    mediaDevices,
+    RTCPeerConnection
+  }
+  ```
+  
+  <Expandable title="Type Definition">
+    ```typescript
+    type NavaiReactNativeWebRtcGlobals = {
+      RTCPeerConnection: new (...args: any[]) => NavaiPeerConnectionLike;
+      mediaDevices: {
+        getUserMedia: (...args: any[]) => Promise<NavaiMediaStreamLike>;
+      };
+    };
+    ```
+  </Expandable>
+</ParamField>
+
+<ParamField path="model" type="string">
+  Default model to use for realtime connections. Defaults to `gpt-realtime`.
+  
+  Can be overridden per connection in `connect()` options.
+  
+  ```typescript
+  model: 'gpt-4o-realtime-preview'
+  ```
+</ParamField>
+
+<ParamField path="realtimeUrl" type="string">
+  OpenAI Realtime API endpoint URL. Defaults to `https://api.openai.com/v1/realtime/calls`.
+  
+  ```typescript
+  realtimeUrl: 'https://api.openai.com/v1/realtime/calls'
+  ```
+</ParamField>
+
+<ParamField path="remoteAudioTrackVolume" type="number">
+  Volume multiplier for remote audio tracks (range: 0-10). Defaults to no adjustment.
+  
+  Note: Uses react-native-webrtc's `_setVolume` API if available.
+  
+  ```typescript
+  remoteAudioTrackVolume: 10 // Maximum volume
+  ```
+</ParamField>
+
+<ParamField path="fetchImpl" type="typeof fetch">
+  Custom fetch implementation. Defaults to global `fetch`.
+  
+  ```typescript
+  fetchImpl: customFetch
+  ```
+</ParamField>
+
+<ParamField path="rtcConfiguration" type="unknown">
+  RTCConfiguration object for RTCPeerConnection. Use for custom ICE servers, etc.
+  
+  ```typescript
+  rtcConfiguration: {
+    iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+  }
+  ```
+</ParamField>
+
+<ParamField path="audioConstraints" type="unknown">
+  MediaStreamConstraints for getUserMedia. Defaults to `{ audio: true, video: false }`.
+  
+  ```typescript
+  audioConstraints: {
+    audio: {
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true
+    },
+    video: false
+  }
+  ```
+</ParamField>
+
+## Return Value
+
+Returns `NavaiRealtimeTransport` object:
+
+<ResponseField name="connect" type="(options: NavaiRealtimeTransportConnectOptions) => Promise<void>">
+  Connect to the OpenAI Realtime API.
+  
+  <Expandable title="Options">
+    <ParamField path="clientSecret" type="string" required>
+      Client secret from backend. Obtain via `backendClient.createClientSecret()`.
+    </ParamField>
+    
+    <ParamField path="model" type="string">
+      Model override for this connection.
+    </ParamField>
+    
+    <ParamField path="onEvent" type="(event: unknown) => void">
+      Callback for real-time events from the API.
+    </ParamField>
+    
+    <ParamField path="onError" type="(error: unknown) => void">
+      Callback for transport errors.
+    </ParamField>
+  </Expandable>
+  
+  Throws error if connection fails.
+</ResponseField>
+
+<ResponseField name="disconnect" type="() => Promise<void>">
+  Disconnect and clean up resources. Safe to call multiple times.
+</ResponseField>
+
+<ResponseField name="sendEvent" type="(event: unknown) => Promise<void>">
+  Send a real-time event to the API.
+  
+  ```typescript
+  await transport.sendEvent({
+    type: 'session.update',
+    session: { instructions: 'New instructions' }
+  });
+  ```
+  
+  Throws error if data channel is not open.
+</ResponseField>
+
+<ResponseField name="getState" type="() => NavaiRealtimeTransportState">
+  Get current transport state.
+  
+  Returns: `'idle' | 'connecting' | 'connected' | 'error' | 'closed'`
+</ResponseField>
+
+## Examples
+
+### Basic Connection
+
+```typescript
+import { createReactNativeWebRtcTransport } from '@navai/voice-mobile';
+import { mediaDevices, RTCPeerConnection } from 'react-native-webrtc';
+
+const transport = createReactNativeWebRtcTransport({
+  globals: { mediaDevices, RTCPeerConnection }
+});
+
+await transport.connect({
+  clientSecret: 'secret_abc123',
+  model: 'gpt-4o-realtime-preview',
+  onEvent: (event) => {
+    console.log('Event:', event.type);
+  },
+  onError: (error) => {
+    console.error('Error:', error);
+  }
+});
+
+console.log('State:', transport.getState()); // 'connected'
+```
+
+### With Voice Session
+
+```typescript
+import {
+  createNavaiMobileVoiceSession,
+  createReactNativeWebRtcTransport,
+  createNavaiMobileBackendClient
+} from '@navai/voice-mobile';
+import { mediaDevices, RTCPeerConnection } from 'react-native-webrtc';
+
+const transport = createReactNativeWebRtcTransport({
+  globals: { mediaDevices, RTCPeerConnection },
+  model: 'gpt-4o-realtime-preview',
+  remoteAudioTrackVolume: 10
+});
+
+const backendClient = createNavaiMobileBackendClient({
+  apiBaseUrl: 'https://api.myapp.com'
+});
+
+const session = createNavaiMobileVoiceSession({
+  transport,
+  backendClient,
+  onRealtimeEvent: (event) => {
+    console.log('Realtime event:', event);
+  },
+  onRealtimeError: (error) => {
+    console.error('Realtime error:', error);
+  }
+});
+
+await session.start();
+```
+
+### Custom Audio Constraints
+
+```typescript
+const transport = createReactNativeWebRtcTransport({
+  globals: { mediaDevices, RTCPeerConnection },
+  audioConstraints: {
+    audio: {
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+      sampleRate: 48000
+    },
+    video: false
+  }
+});
+```
+
+### Custom RTC Configuration
+
+```typescript
+const transport = createReactNativeWebRtcTransport({
+  globals: { mediaDevices, RTCPeerConnection },
+  rtcConfiguration: {
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' }
+    ],
+    iceCandidatePoolSize: 10
+  }
+});
+```
+
+### Sending Events
+
+```typescript
+// Update session configuration
+await transport.sendEvent({
+  type: 'session.update',
+  session: {
+    type: 'realtime',
+    instructions: 'You are a helpful fitness coach.',
+    tools: [...],
+    tool_choice: 'auto'
+  }
+});
+
+// Create conversation item
+await transport.sendEvent({
+  type: 'conversation.item.create',
+  item: {
+    type: 'message',
+    role: 'user',
+    content: [{ type: 'text', text: 'Hello!' }]
+  }
+});
+
+// Trigger response
+await transport.sendEvent({
+  type: 'response.create'
+});
+```
+
+### State Management
+
+```typescript
+const transport = createReactNativeWebRtcTransport({ globals });
+
+console.log(transport.getState()); // 'idle'
+
+await transport.connect({ clientSecret: 'secret' });
+console.log(transport.getState()); // 'connected'
+
+await transport.disconnect();
+console.log(transport.getState()); // 'closed'
+```
+
+### Error Handling
+
+```typescript
+const transport = createReactNativeWebRtcTransport({ globals });
+
+try {
+  await transport.connect({
+    clientSecret: 'invalid_secret',
+    onEvent: (event) => console.log(event),
+    onError: (error) => {
+      console.error('Transport error:', error);
+    }
+  });
+} catch (error) {
+  console.error('Connection failed:', error.message);
+  console.log('State:', transport.getState()); // 'error'
+}
+```
+
+## Connection Lifecycle
+
+1. **Idle**: Initial state, no connection
+2. **Connecting**: WebRTC negotiation in progress
+   - Create peer connection
+   - Request microphone access
+   - Create and configure data channel
+   - Get local audio tracks
+   - Create WebRTC offer
+   - Send offer to OpenAI Realtime API
+   - Receive answer and set remote description
+   - Wait for data channel to open
+3. **Connected**: Ready to send/receive events
+4. **Error**: Connection failed or error occurred
+5. **Closed**: Disconnected and cleaned up
+
+## Remote Audio Volume
+
+The `remoteAudioTrackVolume` option uses react-native-webrtc's `_setVolume` API to adjust the volume of remote audio tracks:
+
+```typescript
+const transport = createReactNativeWebRtcTransport({
+  globals: { mediaDevices, RTCPeerConnection },
+  remoteAudioTrackVolume: 10 // Maximum volume (range: 0-10)
+});
+```
+
+Volume is applied:
+- When remote tracks are received (via `ontrack` event)
+- After remote description is set (via `getReceivers`)
+
+Note: This feature requires react-native-webrtc's private `_setVolume` API. If unavailable, volume adjustment is silently skipped.
+
+## Timeouts
+
+- **Connection timeout**: 12 seconds (CONNECT_DATA_CHANNEL_TIMEOUT_MS)
+- **Send event timeout**: 6 seconds (SEND_EVENT_DATA_CHANNEL_TIMEOUT_MS)
+
+If the data channel doesn't open within the timeout, an error is thrown.
+
+## Related
+
+- [createNavaiMobileVoiceSession](/api/mobile/voice-session) - Voice session using transport
+- [useMobileVoiceAgent](/api/mobile/use-mobile-voice-agent) - High-level React hook
+- [createNavaiMobileBackendClient](/api/mobile/backend-client) - Backend client for secrets

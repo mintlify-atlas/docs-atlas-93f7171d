@@ -1,122 +1,123 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mint Starter Kit",
+  "name": "NAVAI",
+  "theme": "palm",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#48e2f5",
+    "light": "#24274b",
+    "dark": "#bfb6ea"
   },
-  "favicon": "/favicon.svg",
+  "favicon": "https://media.brand.dev/c6db2594-2a28-446c-9da7-ded775892c26.webp",
+  "logo": {
+    "light": "https://media.brand.dev/505eef4a-8567-41e0-9d64-f1b7a21cf353.webp",
+    "dark": "https://media.brand.dev/505eef4a-8567-41e0-9d64-f1b7a21cf353.webp"
+  },
+  "navbar": {
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/Luxisoft/NAVAI"
+    }
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/Luxisoft/NAVAI"
+    }
+  },
   "navigation": {
     "tabs": [
       {
-        "tab": "Guides",
+        "tab": "Documentation",
         "groups": [
           {
-            "group": "Getting started",
+            "group": "Get Started",
             "pages": [
-              "index",
-              "quickstart",
-              "development"
+              "introduction",
+              "quickstart"
             ]
           },
           {
-            "group": "Customization",
+            "group": "Core Concepts",
             "pages": [
-              "essentials/settings",
-              "essentials/navigation"
+              "concepts/architecture",
+              "concepts/voice-runtime",
+              "concepts/ui-navigation",
+              "concepts/function-execution"
             ]
           },
           {
-            "group": "Writing content",
+            "group": "Backend Integration",
             "pages": [
-              "essentials/markdown",
-              "essentials/code",
-              "essentials/images",
-              "essentials/reusable-snippets"
+              "backend/overview",
+              "backend/express-setup",
+              "backend/client-secrets",
+              "backend/functions",
+              "backend/other-frameworks"
             ]
           },
           {
-            "group": "AI tools",
+            "group": "Frontend Integration",
             "pages": [
-              "ai-tools/cursor",
-              "ai-tools/claude-code",
-              "ai-tools/windsurf"
+              "frontend/overview",
+              "frontend/react-web",
+              "frontend/configuration",
+              "frontend/ui-navigation",
+              "frontend/local-functions"
+            ]
+          },
+          {
+            "group": "Mobile Integration",
+            "pages": [
+              "mobile/overview",
+              "mobile/react-native",
+              "mobile/expo-setup",
+              "mobile/webrtc-transport"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/voice-customization",
+              "guides/multilingual-support",
+              "guides/debugging",
+              "guides/deployment"
             ]
           }
         ]
       },
       {
-        "tab": "API reference",
+        "tab": "API Reference",
         "groups": [
           {
-            "group": "API documentation",
+            "group": "Backend API",
             "pages": [
-              "api-reference/introduction"
+              "api/backend/register-routes",
+              "api/backend/create-client-secret",
+              "api/backend/load-functions",
+              "api/backend/runtime-config"
             ]
           },
           {
-            "group": "Endpoint examples",
+            "group": "Frontend API",
             "pages": [
-              "api-reference/endpoint/get",
-              "api-reference/endpoint/create",
-              "api-reference/endpoint/delete",
-              "api-reference/endpoint/webhook"
+              "api/frontend/use-web-voice-agent",
+              "api/frontend/build-agent",
+              "api/frontend/backend-client",
+              "api/frontend/load-functions",
+              "api/frontend/routes"
+            ]
+          },
+          {
+            "group": "Mobile API",
+            "pages": [
+              "api/mobile/use-mobile-voice-agent",
+              "api/mobile/create-agent-runtime",
+              "api/mobile/backend-client",
+              "api/mobile/webrtc-transport",
+              "api/mobile/voice-session"
             ]
           }
         ]
       }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
-  "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
-  },
-  "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
-    "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://dashboard.mintlify.com"
-    }
-  },
-  "contextual": {
-    "options": [
-     "copy",
-     "view",
-     "chatgpt",
-     "claude",
-     "perplexity",
-     "mcp",
-     "cursor",
-     "vscode"
-   ]
-  },
-  "footer": {
-    "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
-    }
+    ]
   }
 }
