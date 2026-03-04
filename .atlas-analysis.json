@@ -1,0 +1,131 @@
+{
+  "projectType": "sdk-library",
+  "projectName": "NAVAI",
+  "projectDescription": "Build voice-first experiences where an AI agent can understand natural speech, navigate your app's UI automatically, and execute frontend or backend functions in real time.",
+  "theme": "palm",
+  "primaryColor": "#48e2f5",
+  "lightColor": "#24274b",
+  "darkColor": "#bfb6ea",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/architecture",
+              "concepts/voice-runtime",
+              "concepts/ui-navigation",
+              "concepts/function-execution"
+            ]
+          },
+          {
+            "group": "Backend Integration",
+            "pages": [
+              "backend/overview",
+              "backend/express-setup",
+              "backend/client-secrets",
+              "backend/functions",
+              "backend/other-frameworks"
+            ]
+          },
+          {
+            "group": "Frontend Integration",
+            "pages": [
+              "frontend/overview",
+              "frontend/react-web",
+              "frontend/configuration",
+              "frontend/ui-navigation",
+              "frontend/local-functions"
+            ]
+          },
+          {
+            "group": "Mobile Integration",
+            "pages": [
+              "mobile/overview",
+              "mobile/react-native",
+              "mobile/expo-setup",
+              "mobile/webrtc-transport"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/voice-customization",
+              "guides/multilingual-support",
+              "guides/debugging",
+              "guides/deployment"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Backend API",
+            "pages": [
+              "api/backend/register-routes",
+              "api/backend/create-client-secret",
+              "api/backend/load-functions",
+              "api/backend/runtime-config"
+            ]
+          },
+          {
+            "group": "Frontend API",
+            "pages": [
+              "api/frontend/use-web-voice-agent",
+              "api/frontend/build-agent",
+              "api/frontend/backend-client",
+              "api/frontend/load-functions",
+              "api/frontend/routes"
+            ]
+          },
+          {
+            "group": "Mobile API",
+            "pages": [
+              "api/mobile/use-mobile-voice-agent",
+              "api/mobile/create-agent-runtime",
+              "api/mobile/backend-client",
+              "api/mobile/webrtc-transport",
+              "api/mobile/voice-session"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Real-time voice interaction with OpenAI Realtime API",
+    "Automatic UI navigation through voice commands",
+    "Dynamic function execution (frontend and backend)",
+    "Multi-platform support (Web, React Native, Expo)",
+    "Framework-agnostic backend integration",
+    "Secure ephemeral client secret management",
+    "Multilingual voice support with accent and tone customization"
+  ],
+  "publicApiSurface": [
+    "registerNavaiExpressRoutes",
+    "createRealtimeClientSecret",
+    "getNavaiVoiceBackendOptionsFromEnv",
+    "loadNavaiFunctions",
+    "resolveNavaiBackendRuntimeConfig",
+    "useWebVoiceAgent",
+    "buildNavaiAgent",
+    "createNavaiBackendClient",
+    "resolveNavaiRoute",
+    "useMobileVoiceAgent",
+    "createNavaiMobileAgentRuntime",
+    "createNavaiMobileBackendClient",
+    "createReactNativeWebRtcTransport",
+    "createNavaiMobileVoiceSession"
+  ]
+}
